@@ -1,0 +1,21 @@
+{
+  "log_file": "results/sqd_lucj.log",
+  "hamiltonian": "Hamitonian.py",
+  "reference": "uhf",
+  "holes": 6,
+  "n_up": 3,
+  "n_dn": 3,
+
+  "shots": 20000,
+  "n_batches": 5,
+  "seed": 42,
+  "bond_dim": 64,
+
+  "n_reps": 1,
+
+  "ext_sqd": true,
+  "ext_sqd_iters": 3,
+  "ext_sqd_seeds": 128,
+  "ext_sqd_order": 2,
+  "ext_sqd_tol": 1e-05
+}
