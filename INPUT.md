@@ -38,6 +38,17 @@ Barison, Robledo Moreno and Motta (arXiv:2411.00468), one pass: diagonalize the 
 - `ext_sqd_coeff_tol` (1e-3): the paper's value; raising it shrinks the space at the cost of accuracy.
 - `ext_sqd_order` (2): 1 = singles, 2 = singles + doubles, 3/4 add triples/quadruples at steep cost.
 
+## Reusing saved samples
+
+- `sample_file` (empty): when empty, the run computes the samples and saves the pooled raw shots to `results/sqd_samples.npz`; a path loads them instead, skips HF/CCSD and sampling, and reruns recovery, the SQD projection and ext-SQD with the current settings. The samples must belong to the same model, holes and sector.
+
+```bash
+python sqd_main.py input.json --ext-sqd-coeff-tol 0.005
+python sqd_main.py input.json --sample-file results/sqd_samples.npz --ext-sqd-coeff-tol 0.005 --log-file results/scan_tol5e3.log
+```
+
+The second command reruns stages 4-5 only, so `score_iters`, `score_tol`, `seed` and the ext-SQD threshold can be scanned without resampling. Repeated shots are kept in the file: recovery needs the multiplicities of the bad shots.
+
 ## Run output and CLI
 
 - `log_file` (`results/sqd_lucj.log`): log path, relative to the working directory; missing parent directories are created. Every line is `timestamp | elapsed | message`, with the elapsed time counted from process start.

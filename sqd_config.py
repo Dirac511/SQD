@@ -11,6 +11,7 @@ import sys
 
 DEFAULT_HOLES = 5
 DEFAULT_CONFIG = "input.json"
+DEFAULT_SAMPLE_FILE = "results/sqd_samples.npz"
 
 
 def load_config(path):
@@ -69,6 +70,11 @@ def build_parser():
     parser.add_argument("--score-tol", type=float, default=1e-3,
                         help="recovery stops when the energy of consecutive "
                              "iterations changes less than this")
+    parser.add_argument("--sample-file", default="",
+                        help="empty runs the pipeline and saves the raw "
+                             f"samples to {DEFAULT_SAMPLE_FILE}; a path loads "
+                             "them, skips HF/CCSD and sampling, and reruns "
+                             "recovery, SQD and ext-SQD")
     return parser
 
 
@@ -183,6 +189,7 @@ def format_run_header(args, log_path, environment):
         ("bond_dim", args.bond_dim),
         ("score_iters", args.score_iters),
         ("score_tol", args.score_tol),
+        ("sample_file", args.sample_file or f"auto ({DEFAULT_SAMPLE_FILE})"),
         ("ext_sqd", "on" if args.ext_sqd else "off"),
         ("ext_sqd_coeff_tol", args.ext_sqd_coeff_tol),
         ("ext_sqd_order", args.ext_sqd_order),

@@ -77,7 +77,8 @@ def main():
                     ext_sqd_order=args.ext_sqd_order,
                     score_iters=args.score_iters,
                     score_tol=args.score_tol,
-                    hamiltonian=args.hamiltonian)
+                    hamiltonian=args.hamiltonian,
+                    sample_file=args.sample_file)
         except Exception as error:
             log_section("Run failed")
             log_value("error", f"{type(error).__name__}: {error}")

@@ -12,6 +12,8 @@
 
   "n_reps": 1,
 
+  "sample_file": "",
+
   "score_iters": 10,
   "score_tol": 0.001,
 
