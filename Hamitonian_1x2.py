@@ -1,8 +1,8 @@
 """1x2 bilayer La3Ni2O7 p-d model: 24 spatial orbitals (48 spin).
 
-Open-boundary two-site chain along y, two layers.  Each Ni keeps the four
-in-plane O of the 1x1 cell (left/right p_x, down/up p_y); the p_y on the
-bond between the two Ni is shared.  A 2x2-like PBC cell is not used here.
+Two-site open chain along y, two layers. Each Ni keeps the four in-plane O of
+the 1x1 cell (p_x left/right, p_y down/up); the p_y on the bond between the two
+Ni is shared. A 2x2-like PBC cell is not used here.
 
 Orbital indices (0-based):
   0..7     Ni(l, j), l=0 lower / 1 upper, j=0,1;
@@ -13,16 +13,13 @@ Orbital indices (0-based):
   19..21   upper p_y: 19 + bond
   22..23   apical O p_z at site j: 22 + j
 
-The Ni-O phase follows the 1x1 model locally:
-  d_x2-y2: left +1, right -1, down -1, up +1
-  d_z2   : left -1, right +1, down -1, up +1
-The shared p_y between the two sites therefore takes +tpdx from the lower
-Ni and -tpdx from the upper Ni, matching the local d-wave pattern.
+Ni-O phases follow the 1x1 model locally: d_x2-y2 = +,-,-,+ and
+d_z2 = -,+,-,+ over left/right/down/up. The shared p_y therefore takes +tpdx
+from one Ni and -tpdx from the other, matching the local d-wave pattern.
 """
 import math
 from itertools import combinations
 
-################################################################
 tpdx = 1.58
 tpdz = 1.58 / math.sqrt(3)
 tpd_z = 1.66

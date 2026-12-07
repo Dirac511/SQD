@@ -1,8 +1,7 @@
 """Model loading and fermionic operator application for the cluster runs.
 
-This module deliberately contains no exact-diagonalization code: the cluster
-sectors are far too large for it.  It only builds the term list from a
-Hamiltonian module and applies operator strings to determinant bitmasks.
+The term list comes from a Hamiltonian module; determinants are bitmasks.
+Exact diagonalization lives in ``exact_solve``.
 """
 import importlib.util
 import sys
@@ -14,11 +13,10 @@ COEF_EPS = 1e-12
 
 
 def popcount(x):
-    """Number of set bits (64-bit SWAR); works for ints and numpy arrays.
+    """Number of set bits (64-bit SWAR); ints and numpy arrays.
 
-    Must be 64-bit: the 1x2 cluster has 48 spin orbitals, so determinants use
-    bits above 31.  A 32-bit mask silently drops those bits and also corrupts
-    the fermionic signs.
+    Must stay 64-bit: the 1x2 cluster uses bits above 31, and a 32-bit mask
+    would corrupt the signs as well.
     """
     values = np.asarray(x, dtype=np.uint64)
     values = values - ((values >> np.uint64(1))
@@ -82,10 +80,10 @@ def load_module(path=HAM_FILE):
 
 
 def load_model(path=HAM_FILE, reference_zero=None, **overrides):
-    """Build the model; overrides are passed to ``build_hamiltonian``.
+    """Build the model; overrides go to ``build_hamiltonian``.
 
-    ``reference_zero="auto"`` would require exact diagonalization and is not
-    supported here; pass a number instead.
+    ``reference_zero`` must be a number: ``"auto"`` needs exact
+    diagonalization, which is not available here.
     """
     if reference_zero == "auto":
         raise ValueError(

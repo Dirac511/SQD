@@ -24,10 +24,9 @@ CCSD_DAMPINGS = (0.0, 0.2)
 UCCSD_LEVEL_SHIFTS = (1.0, 2.0, 5.0, 10.0, 20.0)
 UCCSD_DAMPINGS = (0.0, 0.2, 0.5)
 
-# Coupled-cluster solver settings.  The 1x2 cluster needs roughly 150
-# iterations at the default DIIS space and has taken more than 300 in a slow
-# run, so the cycle budget is generous and the DIIS space is larger than the
-# pyscf default.  CC_RELAXED_TOL is only used as a last resort and is logged.
+# The 1x2 cluster needs ~150 CC iterations (300+ in a slow run), hence the
+# generous cycle budget and DIIS space; the relaxed tolerance is a logged
+# last resort.
 MAX_CC_CYCLES = 600
 CC_DIIS_SPACE = 16
 CC_CONV_TOL = 1e-6
@@ -202,10 +201,8 @@ def _converge_restricted_ccsd(hf, n_up, n_dn, n_orb, verbose=True):
 def _converge_uccsd(uhf, verbose=True):
     """UCCSD for an unrestricted reference; raise if no setting converges.
 
-    The retry ladder is followed by one attempt at a relaxed tolerance.  That
-    last attempt is not a different reference: it is the same UCCSD with a
-    weaker stopping criterion, used only when the strict solve misses the
-    cycle budget, and it is logged as such.
+    A final relaxed-tolerance attempt is the same UCCSD with a weaker stopping
+    criterion, not a different reference, and is logged as such.
     """
     settings = _solver_attempts(UCCSD_LEVEL_SHIFTS, UCCSD_DAMPINGS)
     last_error = None
@@ -251,12 +248,17 @@ def _converge_uccsd(uhf, verbose=True):
         f"relaxed retry (last: {last_error}). No fallback reference is used.")
 
 
-def solve_reference(model, n_up, n_dn, verbose=True, reference="uhf"):
+def reference_method(n_up, n_dn):
+    """Name of the mean-field/CC method ``solve_reference`` uses for a sector."""
+    return "ROHF + CCSD" if n_up != n_dn else "UHF + UCCSD"
+
+
+def solve_reference(model, n_up, n_dn, verbose=True):
     """Converged mean field and CC amplitudes for the two-body part.
 
-    ``reference="uhf"`` solves UHF and then UCCSD.  ``reference="rhf"`` solves
-    RHF (ROHF when the spin counts differ) and CCSD, retrying with UHF + UCCSD
-    if the restricted attempts fail.  Both paths raise when nothing converges:
+    Closed shell: UHF then UCCSD. Open shell (N_up != N_dn): ROHF then CCSD,
+    because UHF orbitals are spin-polarized and cannot share the single
+    orbital rotation of the LUCJ circuit. Both raise when nothing converges;
     no HF or MP2 result is ever used as the reference.
     """
     from pyscf import scf
@@ -266,22 +268,26 @@ def solve_reference(model, n_up, n_dn, verbose=True, reference="uhf"):
                                          model.nickel_pairs)
     molecule = _molecule(n_up, n_dn)
 
-    if reference == "rhf":
-        restricted = scf.RHF if n_up == n_dn else scf.ROHF
+    if n_up != n_dn:
+        if verbose:
+            log_value("reference", "open-shell sector: ROHF + CCSD (UHF "
+                                   "orbitals are spin-polarized and cannot "
+                                   "share one LUCJ orbital rotation)")
         try:
             hf = _converge_mean_field("HF", molecule, one_body_matrix,
-                                      two_body_tensor, model.n_orb, restricted,
+                                      two_body_tensor, model.n_orb, scf.ROHF,
                                       verbose)
             if verbose:
                 log_value("HF energy",
                           f"{hf.e_tot:.6f} eV (constant excluded)")
-            ccsd = _converge_restricted_ccsd(hf, n_up, n_dn, model.n_orb,
-                                             verbose)
-            return hf, ccsd
+            return hf, _converge_restricted_ccsd(hf, n_up, n_dn, model.n_orb,
+                                                 verbose)
         except RuntimeError as error:
-            if verbose:
-                log_value("reference", f"restricted HF/CCSD failed ({error}); "
-                                       "retrying with UHF + UCCSD")
+            raise RuntimeError(
+                f"restricted HF/CCSD failed in the open-shell sector "
+                f"({error}); UHF + UCCSD cannot replace it because its "
+                "spin-polarized orbitals cannot share one orbital "
+                "rotation") from error
 
     uhf = _converge_mean_field("UHF", molecule, one_body_matrix,
                                two_body_tensor, model.n_orb, scf.UHF, verbose)

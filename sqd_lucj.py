@@ -1,9 +1,8 @@
 """Stage 2b: CCSD amplitudes -> LUCJ operator -> measured JW circuit.
 
-``lucj_parameters_from_ccsd`` turns amplitudes from ``sqd_ccsd`` into ffsim
-LUCJ parameters; ``build_lucj_circuit`` expands the operator into a circuit
-that only contains single-qubit rotations, ``cx`` and measurements.  Nothing
-here solves a reference or touches pyscf.
+``lucj_parameters_from_ccsd`` builds ffsim LUCJ parameters from the
+``sqd_ccsd`` amplitudes, and ``build_lucj_circuit`` expands the operator into
+a circuit of single-qubit rotations, ``cx`` and measurements.
 """
 import numpy as np
 
@@ -76,11 +75,9 @@ def lucj_parameters_from_ccsd(hf, ccsd, n_orb, n_reps):
 def _orbital_rotation_matrix(coefficients):
     """Single spatial orbital rotation for both spins.
 
-    UHF stores ``(alpha, beta)`` matrices, but the LUCJ circuit applies one
-    orbital rotation to both spin sectors.  That is only valid when the two
-    spin sets span the same spatial orbitals; a per-orbital phase (a sign
-    flip) is just a gauge and is allowed, while a genuinely spin-polarized
-    solution raises instead of being silently rotated with the alpha orbitals.
+    UHF stores ``(alpha, beta)`` matrices, but the LUCJ circuit rotates both
+    spin sectors identically. A per-orbital phase flip is just a gauge; a
+    genuinely spin-polarized solution raises instead.
     """
     matrix = np.asarray(coefficients)
     if matrix.ndim == 2:
@@ -104,12 +101,9 @@ _FFSIM_ROTATION_FIX = {"installed": False}
 def _orbital_rotation_jw_safe(qubits, orbital_rotation, **options):
     """Givens rotations -> JW gates with an angle that is always defined.
 
-    A drop-in replacement for ffsim's ``_orbital_rotation_jw``, which up to
-    version 0.0.59 computes ``2 * acos(c)``.  When the Givens coefficient
-    ``c`` rounds to ``1 + 1e-16`` that raises ``ValueError: math domain
-    error``, so an otherwise identical run dies or survives depending on the
-    last bit of the UHF orbitals.  ffsim fixed this by switching to
-    ``atan2(|s|, c)``; this function is that implementation.
+    Drop-in for ffsim's ``_orbital_rotation_jw`` (<= 0.0.59), whose
+    ``2 * acos(c)`` raises a math domain error when ``c`` rounds past 1.
+    ffsim switched to ``atan2(|s|, c)``; this is that implementation.
     """
     import cmath
     import math
@@ -183,8 +177,8 @@ def _prepare_reference_circuit(n_orb, n_up, n_dn):
 def _decompose_to_elementary(circuit):
     """Expand composite gates until only ``u``/``p`` and ``cx`` remain.
 
-    Doing this here keeps Qiskit's two-qubit unitary synthesis (which can fail
-    with math-domain errors on some versions) out of the transpile step.
+    Keeps Qiskit's two-qubit unitary synthesis (a math-domain failure source
+    on some versions) out of the transpile step.
     """
     previous = None
     for _ in range(MAX_DECOMPOSE_PASSES):
@@ -204,11 +198,9 @@ def _decompose_to_elementary(circuit):
 def build_lucj_circuit(lucj_op, orbital_coefficients, n_orb, n_up, n_dn):
     """HF + LUCJ + orbital rotation -> measured circuit in the site basis.
 
-    The circuit is built in the MO basis (X gates prepare the HF reference),
-    the LUCJ operator applies its layers, and the orbital rotation maps the
-    state to the site basis used by the Hamiltonian.  All ffsim gates are
-    decomposed to ``u``/``p``/``cx`` so the transpiler only rewrites
-    single-qubit gates.
+    The circuit starts in the MO basis (X gates prepare HF), applies the LUCJ
+    layers, then rotates to the site basis of the Hamiltonian. Everything is
+    decomposed to ``u``/``p``/``cx`` before the transpiler runs.
     """
     import ffsim
 

@@ -1,17 +1,9 @@
 """Sample one batch in its own process (started by sqd_pipeline).
 
-Aer's MPS build is single-threaded, so the only way to use several cores is
-one OS process per batch: each process builds the circuit for itself and
-samples its own seed.  The determinants go to an ``.npz`` file so nothing
-large crosses a process boundary, and the exit status tells the parent
-whether the batch succeeded.  Configuration recovery happens in the parent,
-so the raw samples are written unfiltered.
-
-The worker pins BLAS/OpenMP to its ``--threads`` share before anything is
-imported.  Without that it inherits the job-wide ``OMP_NUM_THREADS`` (one per
-allocated core) and one process per core then runs one BLAS pool per core on
-every core, so the machine spends its time in kernel-side thread sync instead
-of the MPS update.
+The determinants go to an ``.npz`` file and the exit status tells the parent
+whether the batch succeeded; recovery happens in the parent. BLAS/OpenMP are
+pinned to ``--threads`` before numpy/Aer are imported, otherwise every process
+would run a full BLAS pool and oversubscribe the node.
 """
 import argparse
 import os

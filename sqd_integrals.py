@@ -10,9 +10,8 @@ def term_key(operators):
 def one_body_integrals(terms, n_orb):
     """Extract the spin-independent one-body matrix h[p, q].
 
-    The model writes each spatial matrix element twice (spin up and down)
-    with the same coefficient. pyscf/ffsim share one tensor for both spins,
-    so only the even-mode terms are accumulated.
+    The model writes each spatial element for both spins; only the even
+    (alpha) modes are accumulated because spin is shared downstream.
     """
     matrix = np.zeros((n_orb, n_orb))
     for operators, coefficient in terms:
@@ -40,14 +39,9 @@ def _first_coefficient(coefficients, *equivalent_terms):
 def two_body_integrals(terms, n_orb, nickel_pairs=((0, 1), (2, 3))):
     """Reconstruct the chemist-notation two-body tensor eri[p,q,r,s].
 
-    The model's two-body part has two classes: U n_up n_dn on each orbital,
-    and the Kanamori (U', J) terms on each Ni e_g pair. The six d^2 states
-    fix:
-        (aa|bb) = U'        (different orbitals, opposite spin)
-        (ab|ab) = (ab|ba) = J (pair hopping and spin flip)
-
-    The U'-J (same-spin density) and J (pair hopping) terms are read from
-    the term dictionary, then U' = (U'-J) + J is used.
+    The model has two classes: U n_up n_dn per orbital, and Kanamori (U', J)
+    terms per Ni e_g pair. The six d^2 states fix (aa|bb) = U', and
+    (ab|ab) = (ab|ba) = J. U' is rebuilt as (U'-J) + J from the dictionary.
     """
     if any(first >= n_orb or second >= n_orb
            for first, second in nickel_pairs):

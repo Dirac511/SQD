@@ -1,18 +1,13 @@
-"""Stage 1: run parameters, particle-number sector, and model loading.
+"""Stage 1: run parameters and particle-number sector.
 
-This module owns the CLI/JSON schema (``build_parser``/``parse_args``), the
-hole-count to (N_up, N_dn) mapping (``resolve_particle_sector``), and
-re-exports ``load_model`` from ``model``, so a run can be described
-and validated before any expensive work starts.
+This module owns the CLI/JSON schema (``build_parser``/``parse_args``) and the
+hole-count to (N_up, N_dn) mapping (``resolve_particle_sector``), so a run can
+be described and validated before any expensive work starts.
 """
 import argparse
 import json
 import os
 import sys
-from datetime import datetime
-
-from model import load_model  # re-exported for the pipeline
-from sqd_logging import LOG_LINE_WIDTH
 
 DEFAULT_HOLES = 5
 DEFAULT_CONFIG = "input.json"
@@ -42,9 +37,6 @@ def build_parser():
     parser.add_argument("--hamiltonian", default="Hamitonian.py",
                         help="path of the Hamiltonian module, which must "
                              "define N_ORB and build_hamiltonian")
-    parser.add_argument("--reference", choices=("rhf", "uhf"), default="uhf",
-                        help="HF/CCSD reference: uhf (default, one-shot "
-                             "UCCSD) or rhf (with uhf retry)")
     parser.add_argument("--holes", type=int, default=DEFAULT_HOLES)
     parser.add_argument("--n-up", type=int, default=None)
     parser.add_argument("--n-dn", type=int, default=None)
@@ -63,17 +55,20 @@ def build_parser():
                         help="maximum Aer MPS bond dimension")
     parser.add_argument(
         "--ext-sqd", action=argparse.BooleanOptionalAction, default=False,
-        help="enable ext-SQD excitation subspace expansion")
-    parser.add_argument("--ext-sqd-iters", type=int, default=5,
-                        help="maximum number of ext-SQD rounds")
+        help="enable the single-pass ext-SQD excitation expansion")
     parser.add_argument(
-        "--ext-sqd-seeds", type=int, default=128,
-        help="number of CI-heavy determinants used as seeds per round")
+        "--ext-sqd-coeff-tol", type=float, default=1e-3,
+        help="drop the SQD configurations with |amplitude| below this "
+             "threshold before applying the excitations")
     parser.add_argument(
         "--ext-sqd-order", type=int, default=2,
         help="maximum excitation order (2 = singles + doubles)")
-    parser.add_argument("--ext-sqd-tol", type=float, default=1e-5,
-                        help="energy convergence threshold for ext-SQD")
+    parser.add_argument("--score-iters", type=int, default=10,
+                        help="number of self-consistent recovery iterations, "
+                             "at least 1")
+    parser.add_argument("--score-tol", type=float, default=1e-3,
+                        help="recovery stops when the energy of consecutive "
+                             "iterations changes less than this")
     return parser
 
 
@@ -132,21 +127,22 @@ def resolve_particle_sector(holes, n_orb, n_up=None, n_dn=None):
     return n_up, n_dn
 
 
-def validate_run_parameters(*, shots, n_batches, reference, ext_sqd,
-                            ext_sqd_iters, ext_sqd_seeds, ext_sqd_order):
+def validate_run_parameters(*, shots, n_batches, ext_sqd,
+                            ext_sqd_coeff_tol, ext_sqd_order,
+                            score_iters, score_tol):
     """Validate run options before any expensive work starts."""
     if shots < 1:
         raise SystemExit("--shots must be >= 1")
     if n_batches < 1:
         raise SystemExit("--n-batches must be >= 1")
-    if reference not in ("rhf", "uhf"):
-        raise SystemExit("--reference must be 'rhf' or 'uhf'")
-    if ext_sqd and ext_sqd_iters < 1:
-        raise SystemExit("--ext-sqd-iters must be >= 1")
-    if ext_sqd and ext_sqd_seeds < 1:
-        raise SystemExit("--ext-sqd-seeds must be >= 1")
+    if ext_sqd and ext_sqd_coeff_tol <= 0:
+        raise SystemExit("--ext-sqd-coeff-tol must be > 0")
     if ext_sqd and ext_sqd_order < 1:
         raise SystemExit("--ext-sqd-order must be >= 1")
+    if score_iters < 1:
+        raise SystemExit("--score-iters must be >= 1")
+    if score_tol <= 0:
+        raise SystemExit("--score-tol must be > 0")
 
 
 def runtime_versions():
@@ -161,11 +157,12 @@ def runtime_versions():
             environment[package] = version(package)
         except PackageNotFoundError:
             environment[package] = None
+    environment["omp_threads"] = os.environ.get("OMP_NUM_THREADS", "auto")
     return environment
 
 
 def format_run_header(args, log_path, environment):
-    """Build an aligned, human-readable parameter/environment log block."""
+    """Build the aligned parameter/environment block of the run log."""
     if args.n_up is not None and args.n_dn is not None:
         sector = f"({args.n_up}, {args.n_dn})"
     else:
@@ -175,7 +172,6 @@ def format_run_header(args, log_path, environment):
         ("config", args.config or "-"),
         ("log", log_path),
         ("hamiltonian", args.hamiltonian),
-        ("reference", args.reference),
         ("holes", args.holes),
         ("sector", sector),
         ("n_up", args.n_up if args.n_up is not None else "auto"),
@@ -185,28 +181,20 @@ def format_run_header(args, log_path, environment):
         ("seed", args.seed),
         ("n_reps", args.n_reps),
         ("bond_dim", args.bond_dim),
+        ("score_iters", args.score_iters),
+        ("score_tol", args.score_tol),
         ("ext_sqd", "on" if args.ext_sqd else "off"),
-        ("ext_sqd_iters", args.ext_sqd_iters),
-        ("ext_sqd_seeds", args.ext_sqd_seeds),
+        ("ext_sqd_coeff_tol", args.ext_sqd_coeff_tol),
         ("ext_sqd_order", args.ext_sqd_order),
-        ("ext_sqd_tol", args.ext_sqd_tol),
     ]
     width = max(len(name) for name, _ in rows)
-    lines = [
-        "",
-        "=" * LOG_LINE_WIDTH,
-        f"LUCJ + SQD run log  {datetime.now():%Y-%m-%d %H:%M:%S}",
-        "=" * LOG_LINE_WIDTH,
-        "Run parameters",
-        "-" * LOG_LINE_WIDTH,
-    ]
+    lines = ["Run parameters"]
     lines.extend(f"  {name:<{width}} : {value}" for name, value in rows)
-    lines.extend(["", "Runtime environment", "-" * LOG_LINE_WIDTH])
+    lines.extend(["", "Runtime environment"])
 
     environment_width = max(len(name) for name in environment)
     for name, value in environment.items():
         shown_value = "not installed" if value is None else value
         lines.append(f"  {name:<{environment_width}} : {shown_value}")
-    lines.append("=" * LOG_LINE_WIDTH)
 
     return "\n".join(lines)

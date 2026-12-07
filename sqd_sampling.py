@@ -1,8 +1,7 @@
-"""Stage 4: Aer MPS sampling and SQD projection.
+"""Aer MPS sampling and Hamiltonian projection.
 
 A determinant is an integer bitmask: bit ``2i`` is alpha orbital ``i`` and bit
-``2i + 1`` is beta orbital ``i``.  Particle-sector handling (configuration
-recovery) lives in ``sqd_recovery``.
+``2i + 1`` is beta orbital ``i``.  Sector handling lives in ``sqd_recovery``.
 """
 import time
 
@@ -108,9 +107,8 @@ def sample_counts(circuit, shots, seed, bond_dim=64, verbose=True, threads=0):
 def counts_to_determinants(counts, n_orb):
     """Expand Qiskit counts into one determinant mask per sample.
 
-    ffsim JW convention: qubits 0..n_orb-1 are alpha, the rest are beta.
-    Qiskit prints bitstrings with the rightmost character equal to qubit 0,
-    so ``bitstring[::-1]`` puts qubit 0 (alpha orbital 0) on the left.
+    ffsim JW: qubits 0..n_orb-1 are alpha, the rest beta.  Qiskit prints
+    qubit 0 rightmost, so the bitstring is reversed before splitting.
     """
     determinants, repetitions = [], []
     for bitstring, count in counts.items():
@@ -143,7 +141,6 @@ def project_hamiltonian(model, determinants):
 
     rows, columns, values = [], [], []
     for operators, coefficient in model.terms:
-        # Apply the term to every determinant in the basis.
         targets, signs, illegal = apply_operator_string(basis, operators)
         valid = ~illegal
         if not valid.any():
@@ -188,29 +185,3 @@ def lowest_eigenpair(hamiltonian):
     ncv = min(dimension - 1, KRYLOV_SUBSPACE)
     eigenvalues, eigenvectors = eigsh(hamiltonian, k=1, which="SA", ncv=ncv)
     return float(eigenvalues[0]), eigenvectors[:, 0]
-
-
-def diagonalize_batches(model, batch_determinants, verbose=True):
-    """Diagonalize each independently sampled batch.
-
-    ``batch_determinants`` is a list with one determinant array per batch;
-    batches are never split or merged here.
-    """
-    n_batches = len(batch_determinants)
-    if n_batches == 0:
-        raise ValueError(
-            "No sampled determinants available for SQD projection")
-
-    energies = np.zeros(n_batches)
-    dimensions = np.zeros(n_batches, dtype=int)
-    for index, sample in enumerate(batch_determinants):
-        if len(sample) == 0:
-            raise ValueError(f"Batch {index + 1} contains no determinants")
-        hamiltonian = project_hamiltonian(model, sample)
-        energies[index], _ = lowest_eigenpair(hamiltonian)
-        dimensions[index] = hamiltonian.shape[0]
-        if verbose:
-            log_value(f"batch {index + 1}/{n_batches}",
-                      f"dim={dimensions[index]:>5}, "
-                      f"E={energies[index]:.8f} eV")
-    return energies, dimensions

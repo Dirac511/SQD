@@ -1,12 +1,10 @@
 """La3Ni2O7 双层模型（Hamitonian.py，13 轨道 / 26 qubit）精确对角化。
 
 用法:
-  py exact_solve.py                 6 空穴（默认）：全 Sz 扫描 + 构型/自旋能隙对照（results/exact_6h.txt）
-  py exact_solve.py --holes 4       4 空穴：同上（results/exact_4h.txt）
-  py exact_solve.py --holes 5       5 空穴：同上（results/exact_5h.txt）
+  py exact_solve.py                 6 空穴：全 Sz 扫描 + 构型/自旋能隙对照（results/exact_6h.txt）
+  py exact_solve.py --holes 4|5     同上，4 或 5 空穴
   py exact_solve.py --compare       4+6 与 5+5 空穴序的能量差（不写文件）
-  py exact_solve.py --config        只解默认扇区，打印构型表（不写文件）
-  py exact_solve.py --config 2 3    同上，但指定 (N↑,N↓)
+  py exact_solve.py --config [n↑ n↓]  只解默认扇区并打印构型表（不写文件）
 """
 import math
 import os
@@ -54,11 +52,7 @@ ORBIT_FAMILIES = [
 
 
 def comb_masks(modes, k):
-    """枚举 modes 中取 k 个的全部组合，每组合返回一个位串。
-
-    用来生成一个 Sz 扇区的基矢：上自旋取 n_up 个、下自旋取 n_dn 个，
-    两者按位 OR 就是一个 Fock 态。
-    """
+    """枚举 modes 中取 k 个的全部组合，每组合返回一个位串（用于生成 Sz 扇区基矢）。"""
     for picked in combinations(modes, k):
         bits = 0
         for mode in picked:
@@ -67,7 +61,7 @@ def comb_masks(modes, k):
 
 
 def reference_energy(n_holes=4, path=HAM_FILE, **overrides):
-    """用同一套参数自己算出参考能量：n_holes 空穴在所有 Sz 扇区里的最低本征值。
+    """同一套参数下 n_holes 空穴在所有 Sz 扇区里的最低本征值。
 
     默认 n_holes=4，即 29.5 GPa 下的 d⁸-d⁸ 基态（t_pd = 1.58）。
     """
@@ -82,18 +76,12 @@ def reference_energy(n_holes=4, path=HAM_FILE, **overrides):
 
 
 def build_sector(model, n_up, n_dn):
-    """在固定 (N↑, N↓) 扇区里把哈密顿量拼成稀疏矩阵。
+    """在固定 (N↑, N↓) 扇区里拼出稀疏哈密顿量。
 
-    步骤
-    ----
-    1. 枚举基矢：上自旋从 13 个 ↑ mode 里选 n_up 个，下自旋选 n_dn 个，按位 OR
-       得到 Fock 位串。维度 = C(13,n_up) × C(13,n_dn)。
-    2. 对每一项算符串，用 apply_operator_string 批量算出目标位串和费米子符号。
-    3. 用 searchsorted 在排好序的基矢里定位行号，只保留仍在本扇区内的跃迁
-       （跨扇区的分量被丢弃，这正是 H 按 N↑、N↓ 严格块对角的原因）。
-
-    返回 (H_csr, masks, index_of)。masks[i] 是第 i 个基矢的位串，
-    index_of 是位串到行号的字典（⟨S²⟩ 计算要用）。
+    基矢 = 上自旋取 n_up 个、下自旋取 n_dn 个的位串 OR，维度
+    C(13,n_up)×C(13,n_dn)。每项算符串用 apply_operator_string 批量求目标位串
+    与费米子符号，再用 searchsorted 查行号；跨扇区的分量丢弃，所以 H 严格
+    按 (N↑,N↓) 块对角。返回 (H_csr, masks, index_of)，index_of 供 ⟨S²⟩ 使用。
     """
     if not (0 <= n_up <= model.n_orb and 0 <= n_dn <= model.n_orb):
         raise ValueError(
@@ -106,8 +94,7 @@ def build_sector(model, n_up, n_dn):
     index_of = {int(mask): i for i, mask in enumerate(masks)}
     dim = len(masks)
 
-    # 用 searchsorted 批量查行号，代替逐态 dict.get，把 O(项数×维数) 的 Python
-    # 循环压成 O(项数) 次向量化操作
+    # 批量 searchsorted 查行号，把 O(项数×维数) 的 Python 循环压成向量化操作
     order = np.argsort(masks, kind="stable")
     sorted_masks = masks[order]
 
@@ -138,10 +125,10 @@ def build_sector(model, n_up, n_dn):
 
 
 def iter_sectors(model, n_holes=N_HOLES):
-    """枚举 N_h 个空穴的全部自旋扇区 (N↑, N↓)，只取 N↑ ≥ N↓（Sz ≥ 0）。
+    """枚举 n_holes 个空穴的全部扇区 (N↑, N↓)，只取 N↑ ≥ N↓（Sz ≥ 0）。
 
-    N 个空穴守恒，但自旋可以按任意方式分配；Sz < 0 的扇区与对应正扇区能量
-    相同（SU(2) 对称），不必重复求解。5 空穴给出 (5,0)、(4,1)、(3,2) 三个扇区。
+    Sz < 0 的扇区由 SU(2) 对称给出相同能量，不必重复求解。5 空穴给出
+    (5,0)、(4,1)、(3,2) 三个扇区。
     """
     if not 0 <= n_holes <= 2 * model.n_orb:
         raise ValueError(
@@ -156,10 +143,7 @@ def iter_sectors(model, n_holes=N_HOLES):
 
 @dataclass
 class Sector:
-    """一个自旋扇区的全部结果：矩阵、基矢、本征值、简并子空间。
-
-    只解一次，后面算 ⟨S²⟩ 和构型权重都复用这里的缓存，避免重复对角化。
-    """
+    """一个自旋扇区的全部结果；⟨S²⟩ 与构型权重复用这里的缓存。"""
 
     n_up: int                      # 上自旋空穴数
     n_dn: int                      # 下自旋空穴数
@@ -183,11 +167,7 @@ class Sector:
 
 
 def krylov_size(dim, k):
-    """ARPACK 的 Krylov 子空间维数 ncv。
-
-    取 max(2k+8, 60)，并保证 ncv ≤ dim−1（ARPACK 的硬性要求），
-    避免小扇区上 ncv 超过维数导致收敛失败。
-    """
+    """ARPACK 的 Krylov 子空间维数：max(2k+8, 60)，且不超过 dim−1。"""
     return min(dim - 1, max(2 * k + 8, 60))
 
 
@@ -258,10 +238,9 @@ def total_spin_square(model, sector):
 
 
 def mode_groups(families=ORBIT_FAMILIES):
-    """把 9 个轨道族按自旋拆成 18 个统计组：(组名, 该组的 mode 列表)。
+    """把 9 个轨道族按自旋拆成 18 个统计组：(组名, mode 列表)。
 
-    分组是"物理记账"的最小单位：每个 Ni 的 dx2、dz2 各自一组，面内 O 的
-    px、py 各自一组，顶位 pz 一组，每组再分 ↑、↓。
+    每个 Ni 的 dx2/dz2、面内 O 的 px/py、顶位 pz 各成一组，再分 ↑/↓。
     """
     groups = []
     for name, orbitals in families:
@@ -271,10 +250,9 @@ def mode_groups(families=ORBIT_FAMILIES):
 
 
 def block_modes(groups):
-    """把 18 个组归并成 5 个物理块，供构型标签使用。
+    """把 18 个组归并成 5 个物理块：下层 Ni、上层 Ni、下/上层面内 O、顶位 pz。
 
-    五个块是：下层 Ni、上层 Ni、下层面内 O、上层面内 O、顶位 pz。
-    返回 {块名: [组下标]}，下标对应 groups 的顺序。
+    返回 {块名: [组下标]}。
     """
     blocks = {
         "Ni下": ["dx2/下", "dz2/下"],
@@ -290,19 +268,15 @@ def block_modes(groups):
 
 
 def count_in(key, indexes):
-    """把 key 里指定几个位置的值加起来（key 是各组的空穴数元组）。
-
-    例如 count_in(key, blocks["Ni上"]) 就是上层 Ni 两个轨道上的 e_g 空穴数 h。
-    """
+    """把 key 里指定几个位置的值加起来，如 blocks["Ni上"] 上的 e_g 空穴数 h。"""
     return sum(key[i] for i in indexes)
 
 
 def type_weights(model, masks, basis_weight, groups):
-    """把基矢按"各组空穴数"归并，累加权重与组态数。
+    """按 18 组空穴数归并基矢，累加权重与组态数。
 
-    masks 是扇区基矢，basis_weight 是每个基矢的 |v|²（简并已平均）。
-    每条基矢数出 18 个组的空穴数，得到一个 18 元组作为 key，把同 key 的
-    权重相加。返回 (按权重降序的 [(key, weight)], {key: 组态个数})。
+    basis_weight 是每个基矢的 |v|²（简并已平均）。返回
+    (按权重降序的 [(key, weight)], {key: 组态个数})。
     """
     bits = ((masks[:, None] >> np.arange(model.n_modes)) & 1).astype(bool)
     hole_counts = np.stack([bits[:, modes].sum(axis=1) for _, modes in groups],
@@ -333,23 +307,21 @@ def layered_weights(ordered, basis_count, blocks=None):
 
 
 class Report:
-    """报表输出器：一边打印到屏幕，一边把同样的内容攒起来写文件。
+    """报表输出器：打印并缓存每行文本，save() 再落盘。
 
-    所有 report_* 函数都接收一个 out 对象并调用 out("...")，因此既能直接
-    print，也能在测试里传一个假对象截获文本。
+    report_* 函数只调用 out("...")，故也能传假对象截获文本。
     """
 
     def __init__(self):
-        """建一个空缓冲；每行文本都会追加到 self.lines。"""
         self.lines = []
 
     def __call__(self, text=""):
-        """输出一行：立即打印，同时缓存，供 save() 落盘。"""
+        """输出一行：立即打印并缓存。"""
         print(text)
         self.lines.append(text)
 
     def save(self, path=OUT_FILE):
-        """把缓存的所有行写入文件（自动建 results/ 目录）。"""
+        """把缓存写入文件（自动建目录）。"""
         directory = os.path.dirname(path)
         if directory:
             os.makedirs(directory, exist_ok=True)
@@ -375,18 +347,14 @@ def report_ground(out, sector, E0, degeneracy):
 
 
 def spin_from_square(s2):
-    """由 ⟨S²⟩ 反解 S：S(S+1) = s2 的物理根，S = (−1 + √(1+4s2))/2。
-
-    用来把数值上算出的 ⟨S²⟩ 换成整数或半整数的自旋量子数，
-    例如 s2 = 0.75 → S = 0.5，s2 = 3.75 → S = 1.5。
-    """
+    """由 ⟨S²⟩ 反解 S = (−1 + √(1+4s2))/2，如 s2 = 0.75 → S = 0.5。"""
     return (-1.0 + math.sqrt(1.0 + 4.0 * s2)) / 2.0
 
 
 def report_spin_states(out, spectra, model, n_holes=N_HOLES):
     """自旋态表：每个 Sz 扇区的最低能量、⟨S²⟩、相对基态的激发能。
 
-    有参考读数时并排列出"参考/差"，差全为 0 说明自旋能隙与参考程序一致。
+    有参考读数时并排列出"参考/差"，差全为 0 说明与参考程序一致；
     ⟨S²⟩ 必须是 S(S+1)，这是检查 Kanamori 符号最快的判据。
     """
     ground = min(spectra, key=lambda sector: sector.evals[0])
@@ -415,8 +383,8 @@ def report_spin_states(out, spectra, model, n_holes=N_HOLES):
         out("  注：'-' 表示该扇区就是基态本身（ΔE = 0），或参考程序无对应读数。")
 
 
-# 参考程序（5hole 的代码，t_pd = 1.58、29.5 GPa、t_dO = 1.66）算出的基态构型权重。
-# 4/5/6 空穴分别在各自基态扇区上统计（Sz = 0 / 0.5 / 0），简并子空间对 |v|² 平均。
+# 参考程序（5hole 代码，t_pd = 1.58、29.5 GPa、t_dO = 1.66）的基态构型权重：
+# 4/5/6 空穴各取基态扇区（Sz = 0 / 0.5 / 0），简并子空间对 |v|² 平均。
 # 由 ref_program.py 生成；改了参数就重跑 `python ref_program.py 4 5 6` 更新。
 REF_WEIGHTS = {
     4: {"d8-d8": 0.58486, "d8-d9L": 0.26689, "d8-O-d9": 0.07059,
@@ -475,11 +443,9 @@ def pad(text, width, align="<"):
 
 
 def config_label(h_up, h_dn, l_up, l_dn, apical=0):
-    """把分层标签 (h↑, h↓, L↑, L↓, O) 渲染成人类可读的构型名。
+    """把分层标签 (h↑, h↓, L↑, L↓, O) 渲染成构型名 d^{10−h}L^L。
 
-    该层的化学式记作 d^{10−h}L^L：h 是 e_g 空穴数，所以空穴 2 个就是 d⁸。
-    中间若顶点氧上有空穴，插入一个 O。例如 (2,2,0,1,0) → "d8 - d8L"，
-    表示一层是 d⁸、另一层是 d⁸ 带一个面内配体空穴。
+    例如 (2,2,0,1,0) → "d8 - d8L"；顶点氧有空穴时中间插入 O。
     """
 
     def layer(h, ligand):
@@ -499,9 +465,8 @@ def config_label(h_up, h_dn, l_up, l_dn, apical=0):
 def report_configurations(out, ordered, basis_count, blocks, n_holes=N_HOLES):
     """构型占比表：按 (h↑, h↓, L↑, L↓, O) 合并权重，与参考程序并排对比。
 
-    有参考读数时，把 CONFIG_LABELS 里同名的若干镜像标签加在一起再比，
-    所以 d8-d8L 的 0.408 是上下层两种镜像之和。没有参考读数（其他空穴数）
-    时只打印权重最高的 10 个构型。
+    参考读数里同名构型的上下层镜像相加后再比（d8-d8L 的 0.408 是两种镜像
+    之和）；没有参考读数时只打印权重最高的 10 个构型。
     """
     merged, counts = layered_weights(ordered, basis_count, blocks)
     ref = REF_WEIGHTS.get(n_holes)
@@ -542,8 +507,8 @@ def report_configurations(out, ordered, basis_count, blocks, n_holes=N_HOLES):
 def report_charge_order(out, model):
     """4+6 与 5+5 空穴序的能量差 ΔE = E0(6) + E0(4) − 2·E0(5)。
 
-    论文正文用这个量讨论棋盘型电荷序与均匀 5+5 序的竞争：
-    ΔE 在所有压力下为负，但量级 ≤ 10 meV。三个基态都落在默认扇区。
+    论文用它讨论棋盘型电荷序与均匀 5+5 序的竞争：各压力下 ΔE < 0 但量级
+    ≤ 10 meV。三个基态都落在默认扇区。
     """
     out("\n电荷序：4+6 与 5+5 空穴团簇的能量比较")
     energies = {}
@@ -610,12 +575,9 @@ def parse_args(args):
 def main(argv=None):
     """命令行入口：解析参数、建模型、按模式分派。
 
-    四种走法：
-      --config [n↑ n↓]  只解一个扇区，打印构型表（不写文件）
-      --compare         算 4+6 与 5+5 的能量差，看电荷序竞争
-      默认              扫该空穴数的全部 Sz 扇区 + 自旋态表 + 构型表，
-                        结果写入 results/exact_{N_h}h.txt
-    argv 默认取 sys.argv[1:]，方便在测试里直接传参。
+    --config 只解一个扇区并打印构型表；--compare 算电荷序能量差；默认扫全部
+    Sz 扇区 + 自旋态表 + 构型表，写入 results/exact_{N_h}h.txt。
+    argv 默认取 sys.argv[1:]，方便测试直接传参。
     """
     args = list(sys.argv[1:] if argv is None else argv)
     out = Report()
