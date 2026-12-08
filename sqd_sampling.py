@@ -9,23 +9,11 @@ import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import eigsh
 
-from model import apply_operator_string, sector_mask, spin_orbital_bit
+from model import apply_operator_string, sector_mask
 from sqd_logging import log_value
 
 DENSE_DIAGONALIZATION_LIMIT = 2000
 KRYLOV_SUBSPACE = 60
-
-
-def _determinant_from_bits(alpha_bits, beta_bits):
-    """Combine alpha/beta occupation bits (leftmost = orbital 0)."""
-    determinant = 0
-    for orbital, (alpha_bit, beta_bit) in enumerate(zip(alpha_bits,
-                                                        beta_bits)):
-        if alpha_bit == "1":
-            determinant |= spin_orbital_bit(orbital, 0)
-        if beta_bit == "1":
-            determinant |= spin_orbital_bit(orbital, 1)
-    return determinant
 
 
 def _circuit_gate_counts(circuit):
@@ -88,12 +76,14 @@ def sample_counts(circuit, shots, seed, bond_dim=64, verbose=True, threads=0):
     """
     from qiskit_aer import AerSimulator
 
-    # max_parallel_threads=0 would mean "auto" to Aer only when omitted.
-    options = {"max_parallel_threads": threads} if threads else {}
-    simulator = AerSimulator(
-        method="matrix_product_state",
-        matrix_product_state_max_bond_dimension=bond_dim,
-        **options)
+    simulator_options = {
+        "method": "matrix_product_state",
+        "matrix_product_state_max_bond_dimension": bond_dim,
+    }
+    if threads:
+        # Aer reads 0 as "auto" only when the key is omitted entirely.
+        simulator_options["max_parallel_threads"] = threads
+    simulator = AerSimulator(**simulator_options)
     start = time.time()
     counts = simulator.run(circuit, shots=shots,
                            seed_simulator=seed).result().get_counts()
@@ -104,26 +94,26 @@ def sample_counts(circuit, shots, seed, bond_dim=64, verbose=True, threads=0):
     return counts
 
 
-def counts_to_determinants(counts, n_orb):
+def counts_to_determinants(counts):
     """Expand Qiskit counts into one determinant mask per sample.
 
-    ffsim JW: qubits 0..n_orb-1 are alpha, the rest beta.  Qiskit prints
-    qubit 0 rightmost, so the bitstring is reversed before splitting.
+    The circuit is built with interleaved qubits (alpha ``p`` on ``2p``, beta
+    ``p`` on ``2p+1``), so the bitstring integer already is the determinant
+    mask: bit ``2p`` is the alpha hole of orbital ``p`` and ``2p+1`` the beta
+    one. Qiskit prints the highest qubit leftmost, which is also bit order.
     """
     determinants, repetitions = [], []
     for bitstring, count in counts.items():
-        bits = bitstring[::-1]                 # leftmost character = qubit 0
-        determinants.append(_determinant_from_bits(bits[:n_orb], bits[n_orb:]))
+        determinants.append(int(bitstring, 2))
         repetitions.append(count)
     return np.repeat(np.array(determinants, dtype=np.int64),
                      np.array(repetitions, dtype=np.int64))
 
 
-def sample_batch(circuit, n_orb, shots, seed, bond_dim=64, verbose=True,
-                 threads=0):
+def sample_batch(circuit, shots, seed, bond_dim=64, verbose=True, threads=0):
     """One complete batch: MPS sampling -> determinant masks."""
     counts = sample_counts(circuit, shots, seed, bond_dim, verbose, threads)
-    return counts_to_determinants(counts, n_orb)
+    return counts_to_determinants(counts)
 
 
 def flip_spin_bits(determinants, n_orb):
@@ -134,39 +124,58 @@ def flip_spin_bits(determinants, n_orb):
     return (alpha << 1) | (beta >> 1)
 
 
+def _basis_positions(basis, targets):
+    """Row index of each target in the sorted ``basis``, plus a hit mask.
+
+    ``searchsorted`` returns the insertion point, so a target past the end
+    would index out of range; clipping keeps the lookup safe and the equality
+    test then reports that target as a miss.
+    """
+    positions = np.searchsorted(basis, targets)
+    np.clip(positions, 0, len(basis) - 1, out=positions)
+    return positions, basis[positions] == targets
+
+
+def _project_term(basis, operators, coefficient):
+    """Matrix entries of one operator term, in basis-index coordinates.
+
+    A term maps each basis determinant to at most one target determinant;
+    components killed by the fermionic sign (creation on an occupied mode,
+    annihilation on an empty one) are dropped. Returns ``(rows, columns,
+    values)``, or ``None`` when the term contributes nothing to this basis.
+    """
+    targets, signs, illegal = apply_operator_string(basis, operators)
+    valid = np.nonzero(~illegal)[0]
+    if valid.size == 0:
+        return None
+    positions, in_basis = _basis_positions(basis, targets[valid])
+    if not in_basis.any():
+        return None
+    return (positions[in_basis], valid[in_basis],
+            signs[valid][in_basis] * coefficient)
+
+
 def project_hamiltonian(model, determinants):
-    """Project H onto the given determinants (duplicates are removed)."""
+    """Project H onto the given determinants (duplicates are removed).
+
+    Only terms whose target determinant is also in the space contribute, so
+    this is the Galerkin projection of H, not H itself: the space is closed
+    under the terms the model contains, but not under H in general. The
+    matrix is exactly symmetric because every hopping/exchange term comes
+    with its reverse.
+    """
     basis = np.unique(np.asarray(determinants, dtype=np.int64))   # sorted
-    dimension = len(basis)
-
-    rows, columns, values = [], [], []
-    for operators, coefficient in model.terms:
-        targets, signs, illegal = apply_operator_string(basis, operators)
-        valid = ~illegal
-        if not valid.any():
-            continue
-        column_index = np.nonzero(valid)[0]
-        new_determinants = targets[column_index]
-
-        # Keep only terms whose resulting determinant is also in the basis.
-        basis_positions = np.searchsorted(basis, new_determinants)
-        np.clip(basis_positions, 0, dimension - 1, out=basis_positions)
-        in_basis = basis[basis_positions] == new_determinants
-        if not in_basis.any():
-            continue
-
-        rows.append(basis_positions[in_basis])
-        columns.append(column_index[in_basis])
-        values.append(signs[column_index][in_basis] * coefficient)
-
-    if not values:
-        return coo_matrix((dimension, dimension)).tocsr()
-    matrix = coo_matrix(
+    blocks = [_project_term(basis, operators, coefficient)
+              for operators, coefficient in model.terms]
+    blocks = [block for block in blocks if block is not None]
+    if not blocks:
+        return coo_matrix((len(basis), len(basis))).tocsr()
+    rows, columns, values = zip(*blocks)
+    return coo_matrix(
         (np.concatenate(values),
          (np.concatenate(rows), np.concatenate(columns))),
-        shape=(dimension, dimension),
-    )
-    return matrix.tocsr()
+        shape=(len(basis), len(basis)),
+    ).tocsr()
 
 
 def lowest_eigenpair(hamiltonian):

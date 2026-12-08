@@ -1,9 +1,9 @@
 """Sample one batch in its own process (started by sqd_pipeline).
 
 The determinants go to an ``.npz`` file and the exit status tells the parent
-whether the batch succeeded; recovery happens in the parent. BLAS/OpenMP are
-pinned to ``--threads`` before numpy/Aer are imported, otherwise every process
-would run a full BLAS pool and oversubscribe the node.
+whether the batch succeeded; the projection happens in the parent. BLAS/OpenMP
+are pinned to ``--threads`` before numpy/Aer are imported, otherwise every
+process would run a full BLAS pool and oversubscribe the node.
 """
 import argparse
 import os
@@ -15,7 +15,6 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Sample one SQD batch")
     parser.add_argument("circuit", help="prepared circuit (.qpy)")
     parser.add_argument("output", help="determinant file (.npz)")
-    parser.add_argument("--n-orb", type=int, required=True)
     parser.add_argument("--shots", type=int, required=True)
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--bond-dim", type=int, required=True)
@@ -47,7 +46,7 @@ def main(argv=None):
 
     with open(args.circuit, "rb") as handle:
         circuit = qpy.load(handle)[0]
-    determinants = sample_batch(circuit, args.n_orb, args.shots, args.seed,
+    determinants = sample_batch(circuit, args.shots, args.seed,
                                 bond_dim=args.bond_dim, verbose=False,
                                 threads=args.threads)
     # savez, not save: np.save would append ".npy" and write the file under a

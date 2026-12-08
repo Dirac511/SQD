@@ -1,23 +1,28 @@
 {
   "log_file": "results/sqd_lucj.log",
   "hamiltonian": "Hamitonian.py",
-  "holes": 6,
+  "holes": 5,
   "n_up": 3,
-  "n_dn": 3,
+  "n_dn": 2,
 
-  "shots": 20000,
-  "n_batches": 5,
+  "shots": 200000,
+  "n_batches": 1,
   "seed": 42,
-  "bond_dim": 2,
+  "bond_dim": 64,
 
   "n_reps": 1,
 
   "sample_file": "",
 
-  "score_iters": 10,
+  "recovery": false,
+  "score_iters": 5,
   "score_tol": 0.001,
 
-  "ext_sqd": true,
+  "seeded_reference": true,
+  "seed_alpha": [0, 1, 10],
+  "seed_beta": [2, 3],
+
+  "ext_sqd": false,
   "ext_sqd_coeff_tol": 0.001,
   "ext_sqd_order": 2
 }

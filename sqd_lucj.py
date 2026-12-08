@@ -73,26 +73,15 @@ def lucj_parameters_from_ccsd(hf, ccsd, n_orb, n_reps):
 
 
 def _orbital_rotation_matrix(coefficients):
-    """Single spatial orbital rotation for both spins.
+    """Rotation(s) from the MO basis to the site basis.
 
-    UHF stores ``(alpha, beta)`` matrices, but the LUCJ circuit rotates both
-    spin sectors identically. A per-orbital phase flip is just a gauge; a
-    genuinely spin-polarized solution raises instead.
+    A single matrix is applied to both spins. A broken-symmetry UHF reference
+    hands over an ``(alpha, beta)`` pair, which is returned unchanged: ffsim's
+    ``OrbitalRotationJW`` applies each matrix to its own spin sector.
     """
-    matrix = np.asarray(coefficients)
-    if matrix.ndim == 2:
-        return matrix
-    alpha, beta = matrix[0], matrix[1]
-    overlap = alpha.T @ beta
-    off_diagonal = np.abs(overlap - np.diag(np.diag(overlap))).max()
-    diagonal_error = np.abs(np.abs(np.diag(overlap)) - 1.0).max()
-    if off_diagonal > 1e-6 or diagonal_error > 1e-6:
-        raise ValueError(
-            "alpha and beta orbitals do not span the same spatial orbitals "
-            f"(max off-diagonal |C_a^T C_b| = {off_diagonal:.1e}, "
-            f"max ||diag(C_a^T C_b)| - 1| = {diagonal_error:.1e}); the LUCJ "
-            "circuit uses one orbital rotation for both spins")
-    return alpha
+    if isinstance(coefficients, (tuple, list)):
+        return tuple(np.asarray(matrix) for matrix in coefficients)
+    return np.asarray(coefficients)
 
 
 _FFSIM_ROTATION_FIX = {"installed": False}
@@ -145,7 +134,14 @@ def _install_orbital_rotation_fix():
 
 
 def _flatten_jw_gate(gate):
-    """Expand ffsim JW gates and ``xx_plus_yy`` into standard gates."""
+    """Expand an ffsim JW gate into standard Qiskit gates.
+
+    ffsim wraps its operators in ``..._jw`` gates that Qiskit decomposes in
+    several levels (the UCJ gate contains an orbital rotation, which contains
+    Givens rotations). The loop stops when no ``*_jw`` remains, or when a
+    pass changes nothing -- otherwise a gate Qiskit cannot expand would spin
+    until the pass budget runs out.
+    """
     from qiskit import QuantumCircuit
 
     sub = QuantumCircuit(gate.num_qubits)
@@ -163,14 +159,18 @@ def _flatten_jw_gate(gate):
 
 
 def _prepare_reference_circuit(n_orb, n_up, n_dn):
-    """X gates that place the HF determinant in the MO basis."""
+    """X gates that place the HF determinant in the MO basis.
+
+    Qubits are interleaved: alpha orbital ``p`` sits on qubit ``2p`` and beta
+    on ``2p+1``, which is also the determinant bit layout.
+    """
     from qiskit import QuantumCircuit
 
     circuit = QuantumCircuit(2 * n_orb)
-    for qubit in range(n_up):
-        circuit.x(qubit)
-    for qubit in range(n_dn):
-        circuit.x(n_orb + qubit)
+    for orbital in range(n_up):
+        circuit.x(2 * orbital)
+    for orbital in range(n_dn):
+        circuit.x(2 * orbital + 1)
     return circuit
 
 
@@ -199,13 +199,16 @@ def build_lucj_circuit(lucj_op, orbital_coefficients, n_orb, n_up, n_dn):
     """HF + LUCJ + orbital rotation -> measured circuit in the site basis.
 
     The circuit starts in the MO basis (X gates prepare HF), applies the LUCJ
-    layers, then rotates to the site basis of the Hamiltonian. Everything is
-    decomposed to ``u``/``p``/``cx`` before the transpiler runs.
+    layers, then rotates to the site basis of the Hamiltonian. Qubits are
+    interleaved (alpha ``p`` on ``2p``, beta ``p`` on ``2p+1``) so the MPS
+    chain stays local and the sampled integer is the determinant mask.
+    Everything is decomposed to ``u``/``p``/``cx`` before the transpiler runs.
     """
     import ffsim
 
     _install_orbital_rotation_fix()
-    qubits = list(range(2 * n_orb))
+    layout = ([2 * orbital for orbital in range(n_orb)]
+              + [2 * orbital + 1 for orbital in range(n_orb)])
     circuit = _prepare_reference_circuit(n_orb, n_up, n_dn)
     coefficients = _orbital_rotation_matrix(orbital_coefficients)
     jw_class = (ffsim.qiskit.UCJOpSpinBalancedJW
@@ -213,7 +216,8 @@ def build_lucj_circuit(lucj_op, orbital_coefficients, n_orb, n_up, n_dn):
                 else ffsim.qiskit.UCJOpSpinUnbalancedJW)
     for gate in (jw_class(lucj_op),
                  ffsim.qiskit.OrbitalRotationJW(n_orb, coefficients)):
-        circuit.compose(_flatten_jw_gate(gate), qubits=qubits, inplace=True)
+        circuit.compose(_flatten_jw_gate(gate), qubits=layout,
+                        inplace=True)
     circuit = _decompose_to_elementary(circuit)
     circuit.measure_all()
     return circuit

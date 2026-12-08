@@ -11,7 +11,7 @@ beta orbital ``i`` (see ``model.spin_orbital_bit``).
 """
 import numpy as np
 
-from model import popcount, sector_mask, spin_orbital_bit
+from model import popcount, sector_mask
 
 
 def _as_masks(determinants):
@@ -33,18 +33,17 @@ def configurations_in_sector(determinants, n_orb, n_up, n_dn):
 
 
 def occupation_from_state(basis, eigenvector, n_orb):
-    """Diagonal of the 1-RDM: n_p = sum_x |c_x|^2 x_p.
+    """1-RDM diagonal: the probability that each spin-orbital is occupied.
 
-    The occupation estimate of the current ground state, which biases the
-    next repair round.
+    Mode ``2p`` is alpha orbital ``p`` and ``2p+1`` beta, matching the
+    determinant bitmask, so entry ``m`` is ``sum_x |c_x|^2 * x_m`` over the
+    basis. These occupations bias the next repair round.
     """
-    masks = _as_masks(basis)
+    basis = _as_masks(basis)
     weights = np.abs(np.asarray(eigenvector)) ** 2
-    occupation = np.zeros(2 * n_orb)
-    for orbital in range(n_orb):
-        for spin in (0, 1):
-            bit = spin_orbital_bit(orbital, spin)
-            occupation[2 * orbital + spin] = weights[(masks & bit) != 0].sum()
+    occupation = np.empty(2 * n_orb)
+    for mode in range(2 * n_orb):
+        occupation[mode] = weights[((basis >> mode) & 1).astype(bool)].sum()
     return occupation
 
 
@@ -64,8 +63,8 @@ def defect_counts(determinants, n_orb, n_up, n_dn):
 # Probabilistic repair
 # --------------------------------------------------------------------------
 
-def _draw_sites(eligible, weights, count, rng):
-    """Draw ``count`` distinct orbitals, weighted by ``weights``.
+def _draw_sites(candidates, weights, count, rng):
+    """Draw ``count`` distinct candidates, weighted by ``weights``.
 
     Weights are clipped at zero: ``1 - n_p`` can overshoot by a rounding
     error when an occupation is numerically above 1. A vanishing total, or
@@ -74,43 +73,57 @@ def _draw_sites(eligible, weights, count, rng):
     """
     weights = np.clip(np.asarray(weights, dtype=float), 0.0, None)
     if weights.sum() <= 0 or np.count_nonzero(weights) < count:
-        weights = np.ones(len(eligible))
-    picked = rng.choice(len(eligible), size=count, replace=False,
-                        p=weights / weights.sum())
-    return [eligible[index] for index in picked]
+        weights = np.ones(len(candidates))
+    probabilities = weights / weights.sum()
+    chosen = rng.choice(len(candidates), size=count, replace=False,
+                        p=probabilities)
+    return [candidates[index] for index in chosen]
+
+
+def _repair_spin(determinant, n_orb, spin, target, occupation, rng):
+    """Add or remove holes of one spin until it holds ``target`` of them.
+
+    Too few holes: fill empty orbitals with weight ``n_p``, because a missing
+    hole most likely belongs to an orbital the state occupies. Too many:
+    empty occupied orbitals with weight ``1 - n_p``, because a spurious hole
+    most likely sits on an orbital the state leaves empty. The draw is
+    without replacement, so the spin count is exact afterwards.
+    """
+    masks = _spin_masks(n_orb, spin)
+    occupied = [orbital for orbital in range(n_orb)
+                if determinant & int(masks[orbital])]
+    delta = len(occupied) - target
+    if delta == 0:
+        return determinant
+
+    if delta < 0:                       # too few holes: add to empty orbitals
+        candidates = [orbital for orbital in range(n_orb)
+                      if not determinant & int(masks[orbital])]
+        weights = [occupation[2 * orbital + spin] for orbital in candidates]
+    else:                               # too many holes: remove occupied ones
+        candidates = occupied
+        weights = [1.0 - occupation[2 * orbital + spin]
+                   for orbital in candidates]
+
+    for orbital in _draw_sites(candidates, weights, abs(delta), rng):
+        determinant ^= int(masks[orbital])
+    return determinant
 
 
 def repaired_configurations(determinants, n_orb, n_up, n_dn, occupation, rng):
     """One probabilistic repair of each bad shot.
 
-    A spin holding too many electrons removes ``delta`` of its occupied
-    orbitals, one holding too few fills ``-delta`` of its empty ones, both
-    drawn without replacement with weight ``|x - n|``. Alpha and beta are
-    repaired independently, so every repair lies inside the target sector.
+    Each shot is repaired once; the results are deduplicated, so every entry
+    lies inside (n_up, n_dn). Alpha and beta are handled independently, so a
+    double defect is corrected in both spins in the same pass. Repetitions of
+    one bad shot are repaired separately and collapse in the set, but their
+    extra draws still widen the candidate pool.
     """
-    spins = [(n_up, 0, _spin_masks(n_orb, 0)),
-             (n_dn, 1, _spin_masks(n_orb, 1))]
     repaired = set()
     for determinant in np.asarray(determinants, dtype=np.int64):
         determinant = int(determinant)
-        moves = []
-        for target, spin, masks in spins:
-            sites = [orbital for orbital in range(n_orb)
-                     if determinant & int(masks[orbital])]
-            delta = len(sites) - target
-            if delta == 0:
-                continue
-            if delta < 0:
-                sites = [orbital for orbital in range(n_orb)
-                         if not determinant & int(masks[orbital])]
-                weights = [occupation[2 * orbital + spin]
-                           for orbital in sites]
-            else:
-                weights = [1.0 - occupation[2 * orbital + spin]
-                           for orbital in sites]
-            moves.append((masks, sites, weights, abs(delta)))
-        for masks, sites, weights, count in moves:
-            for orbital in _draw_sites(sites, weights, count, rng):
-                determinant ^= int(masks[orbital])
+        for target, spin in ((n_up, 0), (n_dn, 1)):
+            determinant = _repair_spin(determinant, n_orb, spin, target,
+                                       occupation, rng)
         repaired.add(determinant)
     return np.array(sorted(repaired), dtype=np.int64)

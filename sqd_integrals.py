@@ -77,13 +77,16 @@ def two_body_integrals(terms, n_orb, nickel_pairs=((0, 1), (2, 3))):
             f"+_{2 * second} -_{2 * second + 1} "
             f"+_{2 * first + 1} -_{2 * first}")
 
+        # The Hamiltonian writes U' - J on the same-spin pair and J on the
+        # pair-hopping term, so U' is their sum. The spin-flip term enters
+        # with the opposite sign of the chemist (ab|ba) element.
         u_prime = same_spin + pair_hopping
-        eri[first, first, second, second] = u_prime
-        eri[second, second, first, first] = u_prime
-        eri[first, second, first, second] = pair_hopping
-        eri[second, first, second, first] = pair_hopping
-        eri[first, second, second, first] = -spin_flip
-        eri[second, first, first, second] = -spin_flip
+        eri[first, first, second, second] = u_prime       # (aa|bb)
+        eri[second, second, first, first] = u_prime       # (bb|aa)
+        eri[first, second, first, second] = pair_hopping  # (ab|ab)
+        eri[second, first, second, first] = pair_hopping  # (ba|ba)
+        eri[first, second, second, first] = -spin_flip    # (ab|ba)
+        eri[second, first, first, second] = -spin_flip    # (ba|ab)
     return eri
 
 

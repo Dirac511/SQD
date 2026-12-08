@@ -33,7 +33,8 @@ def _pin_threads_to_allocation():
 
 _pin_threads_to_allocation()
 
-from sqd_config import format_run_header, parse_args, runtime_versions
+from sqd_config import (format_run_header, parse_args, parse_sites,
+                        runtime_versions)
 from sqd_logging import log_block, log_section, log_value
 from sqd_pipeline import run_sqd
 
@@ -52,6 +53,17 @@ class TeeOutput:
     def flush(self):
         for stream in self.streams:
             stream.flush()
+
+
+def seed_pattern_from(args):
+    """Broken-symmetry seed as ``(alpha, beta)``, or ``None`` when off."""
+    if not args.seeded_reference:
+        return None
+    alpha = parse_sites(args.seed_alpha, "--seed-alpha")
+    beta = parse_sites(args.seed_beta, "--seed-beta")
+    if not alpha and not beta:
+        raise SystemExit("--seeded-reference needs --seed-alpha/--seed-beta")
+    return alpha, beta
 
 
 def main():
@@ -77,6 +89,8 @@ def main():
                     ext_sqd_order=args.ext_sqd_order,
                     score_iters=args.score_iters,
                     score_tol=args.score_tol,
+                    recovery=args.recovery,
+                    seed_pattern=seed_pattern_from(args),
                     hamiltonian=args.hamiltonian,
                     log_file=log_path,
                     sample_file=args.sample_file)

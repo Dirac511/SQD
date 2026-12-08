@@ -100,13 +100,22 @@ def load_model(path=HAM_FILE, reference_zero=None, **overrides):
 def apply_operator_string(states, operators):
     """Apply one operator string to a batch of determinant bitmasks.
 
+    The string is written in the Hamiltonian's order (``"+_3 -_7"``), so it
+    acts on the ket from the right: the last listed operator is applied
+    first. Each step's sign is the parity of the modes below the acted mode,
+    evaluated before the operation (the Jordan-Wigner convention of the
+    model).
+
     Returns ``(new_states, signs, illegal)``; ``illegal`` marks components
     where creation hits an occupied mode or annihilation hits an empty one.
+    Those components are still advanced so the masks stay consistent, and
+    the caller drops them.
     """
     new_states = states.copy()
     signs = np.ones(len(states), dtype=np.int8)
     illegal = np.zeros(len(states), dtype=bool)
 
+    # Rightmost operator first, as it acts directly on the ket.
     for symbol, mode in reversed(operators):
         bit = 1 << mode
         occupied = (new_states & bit) != 0

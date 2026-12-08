@@ -35,39 +35,49 @@ def _flip_occupation(determinant, modes):
     return determinant
 
 
+def _can_move(occupied, virtual, count):
+    """True when ``count`` electrons can move from occupied to virtual."""
+    return count <= len(occupied) and count <= len(virtual)
+
+
+def _excited_from(determinant, occupied_a, virtual_a, occupied_b, virtual_b,
+                  n_alpha, n_beta):
+    """Yield the determinants with ``n_alpha``/``n_beta`` electrons moved."""
+    for vacated_a in combinations(occupied_a, n_alpha):
+        for vacated_b in combinations(occupied_b, n_beta):
+            removed = ([(orbital, 0) for orbital in vacated_a]
+                       + [(orbital, 1) for orbital in vacated_b])
+            for filled_a in combinations(virtual_a, n_alpha):
+                for filled_b in combinations(virtual_b, n_beta):
+                    added = ([(orbital, 0) for orbital in filled_a]
+                             + [(orbital, 1) for orbital in filled_b])
+                    yield _flip_occupation(determinant, removed + added)
+
+
 def excited_determinants(determinants, n_orb, max_order=2):
     """Same-sector excitations of each determinant, up to ``max_order``.
 
-    Electrons move from the configuration's own occupied orbitals to its empty
-    ones, so (N_up, N_dn) is preserved. The count grows quickly with
-    ``max_order``, so keep it small.
+    ``max_order`` is split between the spins: order 1 gives (1,0) and (0,1),
+    order 2 gives (2,0), (1,1) and (0,2). Electrons move from the
+    configuration's own occupied orbitals to its empty ones, so (N_up, N_dn)
+    is preserved. The count grows quickly with ``max_order``, so keep it
+    small.
     """
     new_determinants = set()
     for determinant in np.asarray(determinants, dtype=np.int64):
         determinant = int(determinant)
-        occupied_a, virtual_a = _occupied_and_virtual(determinant, n_orb,
-                                                      spin=0)
-        occupied_b, virtual_b = _occupied_and_virtual(determinant, n_orb,
-                                                      spin=1)
+        occupied_a, virtual_a = _occupied_and_virtual(determinant, n_orb, 0)
+        occupied_b, virtual_b = _occupied_and_virtual(determinant, n_orb, 1)
 
         for order in range(1, max_order + 1):
             for n_alpha in range(order + 1):
                 n_beta = order - n_alpha
-                if (n_alpha > len(occupied_a) or n_beta > len(occupied_b)
-                        or n_alpha > len(virtual_a)
-                        or n_beta > len(virtual_b)):
+                if not (_can_move(occupied_a, virtual_a, n_alpha)
+                        and _can_move(occupied_b, virtual_b, n_beta)):
                     continue
-                for holes_a in combinations(occupied_a, n_alpha):
-                    for holes_b in combinations(occupied_b, n_beta):
-                        removed = ([(i, 0) for i in holes_a]
-                                   + [(i, 1) for i in holes_b])
-                        for parts_a in combinations(virtual_a, n_alpha):
-                            for parts_b in combinations(virtual_b, n_beta):
-                                added = ([(a, 0) for a in parts_a]
-                                         + [(a, 1) for a in parts_b])
-                                new_determinants.add(
-                                    _flip_occupation(determinant,
-                                                     removed + added))
+                new_determinants.update(
+                    _excited_from(determinant, occupied_a, virtual_a,
+                                  occupied_b, virtual_b, n_alpha, n_beta))
     return new_determinants
 
 

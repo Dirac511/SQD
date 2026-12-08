@@ -1,7 +1,7 @@
 #!/bin/bash
 #PBS -q batch
 #PBS -N bse
-#PBS -l nodes=cu12:ppn=32
+#PBS -l nodes=cu12:ppn=30
 #PBS -l walltime=5:00:00   \\申请999小时的工作，不满足将无法继续进行计算
 #PBS -e err
 #PBS -o out

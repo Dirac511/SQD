@@ -39,25 +39,59 @@ def build_parser():
     parser.add_argument(
         "config", nargs="?",
         help="input JSON (default: input.json); required")
+
+    # Model and particle sector.
     parser.add_argument("--hamiltonian", default="Hamitonian.py",
                         help="path of the Hamiltonian module, which must "
                              "define N_ORB and build_hamiltonian")
-    parser.add_argument("--holes", type=int, default=DEFAULT_HOLES)
-    parser.add_argument("--n-up", type=int, default=None)
-    parser.add_argument("--n-dn", type=int, default=None)
-    parser.add_argument("--shots", type=int, default=200000)
+    parser.add_argument("--holes", type=int, default=DEFAULT_HOLES,
+                        help="total number of holes")
+    parser.add_argument("--n-up", type=int, default=None,
+                        help="spin-up holes (default: derived from --holes)")
+    parser.add_argument("--n-dn", type=int, default=None,
+                        help="spin-down holes (default: derived from --holes)")
+
+    # Reference and circuit: what the samples are drawn from.
+    parser.add_argument("--n-reps", type=int, default=1,
+                        help="number of LUCJ layers")
+    parser.add_argument("--seeded-reference", action=argparse.BooleanOptionalAction,
+                        default=False,
+                        help="start UHF from the seed_alpha/seed_beta pattern "
+                             "(broken symmetry) instead of the default "
+                             "reference")
+    parser.add_argument("--seed-alpha", default="",
+                        help="alpha hole sites of the broken-symmetry seed, "
+                             "e.g. 0,1,2")
+    parser.add_argument("--seed-beta", default="",
+                        help="beta hole sites of the broken-symmetry seed, "
+                             "e.g. 2,3")
+
+    # Sampling.
+    parser.add_argument("--shots", type=int, default=200000,
+                        help="samples per batch; the total is "
+                             "shots * n_batches")
     parser.add_argument("--n-batches", type=int, default=1,
                         help="number of independent sampling runs, and the "
                              "number of sampling processes; set it to the "
                              "allocated core count")
-    parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--log-file", default="results/sqd_lucj.log",
-                        help="path of the run log; parent directories are "
-                             "created when missing")
-    parser.add_argument("--n-reps", type=int, default=1,
-                        help="number of LUCJ layers")
+    parser.add_argument("--seed", type=int, default=42,
+                        help="sampling seed; batch i uses seed + i")
     parser.add_argument("--bond-dim", type=int, default=64,
                         help="maximum Aer MPS bond dimension")
+
+    # Configuration recovery; off by default, where bad shots are dropped.
+    parser.add_argument("--recovery", action=argparse.BooleanOptionalAction,
+                        default=False,
+                        help="repair out-of-sector shots and iterate; off by "
+                             "default, where they are post-selected away")
+    parser.add_argument("--score-iters", type=int, default=10,
+                        help="number of self-consistent recovery iterations; "
+                             "only used when --recovery is on")
+    parser.add_argument("--score-tol", type=float, default=1e-3,
+                        help="recovery stops when the energy of consecutive "
+                             "iterations changes less than this")
+
+    # ext-SQD expansion.
     parser.add_argument(
         "--ext-sqd", action=argparse.BooleanOptionalAction, default=False,
         help="enable the single-pass ext-SQD excitation expansion")
@@ -68,18 +102,40 @@ def build_parser():
     parser.add_argument(
         "--ext-sqd-order", type=int, default=2,
         help="maximum excitation order (2 = singles + doubles)")
-    parser.add_argument("--score-iters", type=int, default=10,
-                        help="number of self-consistent recovery iterations, "
-                             "at least 1")
-    parser.add_argument("--score-tol", type=float, default=1e-3,
-                        help="recovery stops when the energy of consecutive "
-                             "iterations changes less than this")
+
+    # Output and sample reuse.
+    parser.add_argument("--log-file", default="results/sqd_lucj.log",
+                        help="path of the run log; parent directories are "
+                             "created when missing")
     parser.add_argument("--sample-file", default="",
                         help="empty saves the raw samples next to the log as "
                              "<log stem>_samples.npz; a path loads them, skips "
-                             "HF/CCSD and sampling, and reruns recovery, SQD "
+                             "HF/CCSD and sampling, and reruns the projection "
                              "and ext-SQD")
     return parser
+
+
+def parse_sites(value, label):
+    """``"0,1,2"`` or ``[0, 1, 2]`` -> ``(0, 1, 2)``; empty -> ``()``."""
+    if value is None or value == "":
+        return ()
+    if isinstance(value, str):
+        items = [item.strip() for item in value.split(",")]
+    else:
+        items = list(value)
+    try:
+        return tuple(int(item) for item in items if str(item).strip())
+    except (TypeError, ValueError) as error:
+        raise SystemExit(f"{label}: {error}") from error
+
+
+def sites_text(value):
+    """Render a seed list for the log."""
+    if value is None or value == "":
+        return "-"
+    if isinstance(value, str):
+        return value
+    return ",".join(str(item) for item in value)
 
 
 def parse_args(argv=None):
@@ -91,6 +147,7 @@ def parse_args(argv=None):
     """
     argv = sys.argv[1:] if argv is None else argv
     parser = build_parser()
+    # First pass: only locate the config file, before any default applies.
     args = parser.parse_args(argv)
 
     config_path = args.config or DEFAULT_CONFIG
@@ -106,8 +163,10 @@ def parse_args(argv=None):
     if unknown_keys:
         raise SystemExit(
             f"{config_path}: unknown parameters {sorted(unknown_keys)}")
+    # The JSON object supplies the defaults; parsing again lets an explicit
+    # CLI option win over its file value.
     parser.set_defaults(**config)
-    args = parser.parse_args(argv)     # explicit CLI options still win
+    args = parser.parse_args(argv)
     args.config = config_path
 
     return args
@@ -139,7 +198,7 @@ def resolve_particle_sector(holes, n_orb, n_up=None, n_dn=None):
 
 def validate_run_parameters(*, shots, n_batches, ext_sqd,
                             ext_sqd_coeff_tol, ext_sqd_order,
-                            score_iters, score_tol):
+                            score_iters, score_tol, recovery):
     """Validate run options before any expensive work starts."""
     if shots < 1:
         raise SystemExit("--shots must be >= 1")
@@ -149,8 +208,8 @@ def validate_run_parameters(*, shots, n_batches, ext_sqd,
         raise SystemExit("--ext-sqd-coeff-tol must be > 0")
     if ext_sqd and ext_sqd_order < 1:
         raise SystemExit("--ext-sqd-order must be >= 1")
-    if score_iters < 1:
-        raise SystemExit("--score-iters must be >= 1")
+    if recovery and score_iters < 1:
+        raise SystemExit("--score-iters must be >= 1 when --recovery is on")
     if score_tol <= 0:
         raise SystemExit("--score-tol must be > 0")
 
@@ -191,8 +250,12 @@ def format_run_header(args, log_path, environment):
         ("seed", args.seed),
         ("n_reps", args.n_reps),
         ("bond_dim", args.bond_dim),
+        ("recovery", "on" if args.recovery else "off"),
         ("score_iters", args.score_iters),
         ("score_tol", args.score_tol),
+        ("seeded_reference", "on" if args.seeded_reference else "off"),
+        ("seed_alpha", sites_text(args.seed_alpha)),
+        ("seed_beta", sites_text(args.seed_beta)),
         ("sample_file", args.sample_file or
                         f"auto ({default_sample_file(args.log_file)})"),
         ("ext_sqd", "on" if args.ext_sqd else "off"),

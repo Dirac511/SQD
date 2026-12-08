@@ -34,7 +34,11 @@ CC_RELAXED_TOL = 1e-5
 
 
 def _solver_attempts(level_shifts, dampings):
-    """``(level_shift, damping)`` pairs in the order they are attempted."""
+    """``(level_shift, damping)`` pairs, in the order they are attempted.
+
+    Damping varies slowest: every level shift is tried before more damping
+    is added, and the first converged attempt wins.
+    """
     return [(shift, damping)
             for damping, shift in itertools.product(dampings, level_shifts)]
 
@@ -248,18 +252,21 @@ def _converge_uccsd(uhf, verbose=True):
         f"relaxed retry (last: {last_error}). No fallback reference is used.")
 
 
-def reference_method(n_up, n_dn):
+def reference_method(n_up, n_dn, seed_pattern=None):
     """Name of the mean-field/CC method ``solve_reference`` uses for a sector."""
+    if seed_pattern is not None:
+        return "seeded UHF + UCCSD"
     return "ROHF + CCSD" if n_up != n_dn else "UHF + UCCSD"
 
 
-def solve_reference(model, n_up, n_dn, verbose=True):
+def solve_reference(model, n_up, n_dn, verbose=True, seed_pattern=None):
     """Converged mean field and CC amplitudes for the two-body part.
 
-    Closed shell: UHF then UCCSD. Open shell (N_up != N_dn): ROHF then CCSD,
-    because UHF orbitals are spin-polarized and cannot share the single
-    orbital rotation of the LUCJ circuit. Both raise when nothing converges;
-    no HF or MP2 result is ever used as the reference.
+    With ``seed_pattern`` the mean field is UHF started from that determinant
+    pattern (broken symmetry), which also lets the LUCJ circuit use one
+    orbital rotation per spin. Otherwise: closed shell -> UHF + UCCSD, open
+    shell -> ROHF + CCSD. All raise when nothing converges; no HF or MP2
+    result is ever used as the reference.
     """
     from pyscf import scf
 
@@ -267,6 +274,26 @@ def solve_reference(model, n_up, n_dn, verbose=True):
     two_body_tensor = two_body_integrals(model.terms, model.n_orb,
                                          model.nickel_pairs)
     molecule = _molecule(n_up, n_dn)
+
+    if seed_pattern is not None:
+        up_sites, down_sites = seed_pattern
+        if verbose:
+            log_value("reference", f"seeded UHF: {len(up_sites)} alpha / "
+                                   f"{len(down_sites)} beta holes")
+        density = np.zeros((2, model.n_orb, model.n_orb))
+        density[0, list(up_sites), list(up_sites)] = 1.0
+        density[1, list(down_sites), list(down_sites)] = 1.0
+        hf = _mean_field(molecule, one_body_matrix, two_body_tensor,
+                         model.n_orb, scf.UHF)
+        hf.max_cycle = 500
+        hf.conv_tol = 1e-9
+        hf.kernel(dm0=density)
+        if not hf.converged:
+            raise RuntimeError("seeded UHF did not converge")
+        if verbose:
+            log_value("UHF energy",
+                      f"{hf.e_tot:.6f} eV (constant excluded)")
+        return hf, _converge_uccsd(hf, verbose)
 
     if n_up != n_dn:
         if verbose:
