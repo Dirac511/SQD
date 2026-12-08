@@ -78,6 +78,7 @@ def main():
                     score_iters=args.score_iters,
                     score_tol=args.score_tol,
                     hamiltonian=args.hamiltonian,
+                    log_file=log_path,
                     sample_file=args.sample_file)
         except Exception as error:
             log_section("Run failed")

@@ -40,11 +40,11 @@ Barison, Robledo Moreno and Motta (arXiv:2411.00468), one pass: diagonalize the 
 
 ## Reusing saved samples
 
-- `sample_file` (empty): when empty, the run computes the samples and saves the pooled raw shots to `results/sqd_samples.npz`; a path loads them instead, skips HF/CCSD and sampling, and reruns recovery, the SQD projection and ext-SQD with the current settings. The samples must belong to the same model, holes and sector.
+- `sample_file` (empty): when empty, the pooled raw shots are saved next to the log as `<log stem>_samples.npz` (for `results/sqd_lucj.log` that is `results/sqd_lucj_samples.npz`); a path loads samples instead, skips HF/CCSD and sampling, and reruns recovery, the SQD projection and ext-SQD with the current settings. The samples must belong to the same model, holes and sector.
 
 ```bash
 python sqd_main.py input.json --ext-sqd-coeff-tol 0.005
-python sqd_main.py input.json --sample-file results/sqd_samples.npz --ext-sqd-coeff-tol 0.005 --log-file results/scan_tol5e3.log
+python sqd_main.py input.json --sample-file results/sqd_lucj_samples.npz --ext-sqd-coeff-tol 0.005 --log-file results/scan_tol5e3.log
 ```
 
 The second command reruns stages 4-5 only, so `score_iters`, `score_tol`, `seed` and the ext-SQD threshold can be scanned without resampling. Repeated shots are kept in the file: recovery needs the multiplicities of the bad shots.

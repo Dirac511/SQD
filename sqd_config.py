@@ -11,7 +11,11 @@ import sys
 
 DEFAULT_HOLES = 5
 DEFAULT_CONFIG = "input.json"
-DEFAULT_SAMPLE_FILE = "results/sqd_samples.npz"
+
+
+def default_sample_file(log_path):
+    """Save the samples next to the log: ``<log stem>_samples.npz``."""
+    return os.path.splitext(log_path)[0] + "_samples.npz"
 
 
 def load_config(path):
@@ -71,10 +75,10 @@ def build_parser():
                         help="recovery stops when the energy of consecutive "
                              "iterations changes less than this")
     parser.add_argument("--sample-file", default="",
-                        help="empty runs the pipeline and saves the raw "
-                             f"samples to {DEFAULT_SAMPLE_FILE}; a path loads "
-                             "them, skips HF/CCSD and sampling, and reruns "
-                             "recovery, SQD and ext-SQD")
+                        help="empty saves the raw samples next to the log as "
+                             "<log stem>_samples.npz; a path loads them, skips "
+                             "HF/CCSD and sampling, and reruns recovery, SQD "
+                             "and ext-SQD")
     return parser
 
 
@@ -189,7 +193,8 @@ def format_run_header(args, log_path, environment):
         ("bond_dim", args.bond_dim),
         ("score_iters", args.score_iters),
         ("score_tol", args.score_tol),
-        ("sample_file", args.sample_file or f"auto ({DEFAULT_SAMPLE_FILE})"),
+        ("sample_file", args.sample_file or
+                        f"auto ({default_sample_file(args.log_file)})"),
         ("ext_sqd", "on" if args.ext_sqd else "off"),
         ("ext_sqd_coeff_tol", args.ext_sqd_coeff_tol),
         ("ext_sqd_order", args.ext_sqd_order),

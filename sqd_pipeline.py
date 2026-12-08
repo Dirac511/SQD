@@ -15,7 +15,7 @@ import numpy as np
 
 from model import load_model
 from sqd_ccsd import reference_method, solve_reference
-from sqd_config import (DEFAULT_HOLES, DEFAULT_SAMPLE_FILE,
+from sqd_config import (DEFAULT_HOLES, default_sample_file,
                         resolve_particle_sector, validate_run_parameters)
 from sqd_integrals import constant_term
 from sqd_logging import log_section, log_value
@@ -341,14 +341,15 @@ def run_sqd(holes=DEFAULT_HOLES, *, shots=200000, n_batches=1,
             n_reps=1, bond_dim=64, n_up=None, n_dn=None,
             ext_sqd=False, ext_sqd_coeff_tol=1e-3, ext_sqd_order=2,
             score_iters=10, score_tol=1e-3,
-            hamiltonian="Hamitonian.py", sample_file=""):
+            hamiltonian="Hamitonian.py", log_file="results/sqd_lucj.log",
+            sample_file=""):
     """Run the full LUCJ + SQD workflow and return a flat result dict.
 
     Energies include the model constant. All batches are pooled and recovered
     once, so there is a single space: ``sqd_energy`` is its projection (or the
     lower ext-SQD energy) and ``sqd_dim`` its dimension. An empty
-    ``sample_file`` computes the samples and saves them to
-    ``DEFAULT_SAMPLE_FILE``; a path loads them, skips HF/CCSD and sampling,
+    ``sample_file`` computes the samples and saves them next to the log as
+    ``<log stem>_samples.npz``; a path loads them, skips HF/CCSD and sampling,
     and reruns recovery, SQD and ext-SQD.
     """
     start_time = time.time()
@@ -365,6 +366,7 @@ def run_sqd(holes=DEFAULT_HOLES, *, shots=200000, n_batches=1,
     sampling_up, sampling_dn = ((n_dn, n_up) if spin_flipped
                                 else (n_up, n_dn))
     loading = bool(sample_file)
+    sample_path = sample_file or default_sample_file(log_file)
     _log_model_and_sampling(model, holes, n_up, n_dn, n_reps, bond_dim,
                             loaded_from=sample_file or None)
 
@@ -389,7 +391,7 @@ def run_sqd(holes=DEFAULT_HOLES, *, shots=200000, n_batches=1,
         determinants, projection_energy, repaired, total_samples = (
             _sample_batches(model, state, hf, sampling_up, sampling_dn, shots,
                             seed, bond_dim, n_batches, score_iters, score_tol,
-                            sample_file=DEFAULT_SAMPLE_FILE))
+                            sample_file=sample_path))
         if spin_flipped:
             # The global spin flip is a symmetry of H, so the recovered energy
             # belongs to the flipped space as well.
@@ -421,7 +423,7 @@ def run_sqd(holes=DEFAULT_HOLES, *, shots=200000, n_batches=1,
         "score_tol": float(score_tol),
         "sqd_energy": sqd_energy,
         "sqd_dim": int(determinants.size),
-        "sample_file": sample_file or DEFAULT_SAMPLE_FILE,
+        "sample_file": sample_path,
         "loaded_samples": loading,
         "ext_sqd": bool(ext_sqd),
         "ext_sqd_coeff_tol": float(ext_sqd_coeff_tol),
