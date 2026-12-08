@@ -33,8 +33,8 @@ from sqd_lucj import (build_lucj_circuit, lucj_parameter_count,
 from sqd_optimize import expand_determinant_pool
 from sqd_recovery import (configurations_in_sector, defect_counts,
                           occupation_from_state, repaired_configurations)
-from sqd_sampling import (flip_spin_bits, lowest_eigenpair, prepare_circuit,
-                          project_hamiltonian, sample_batch)
+from sqd_sampling import (flip_spin_bits, lowest_eigenpair, mps_bond_profile,
+                          prepare_circuit, project_hamiltonian, sample_batch)
 
 # pyscf and ffsim warn about their own internals; the run log reports only what
 # the pipeline measures.
@@ -324,6 +324,45 @@ class _Projection(NamedTuple):
     total_shots: int
 
 
+def _require_bond_dim(circuit, bond_dim):
+    """Stop before sampling unless the MPS cap leaves the state exact.
+
+    One MPS build without sampling is enough: the circuit conserves
+    (N_up, N_dn), so a bond that reaches ``bond_dim`` means the cap was hit
+    and the state is (or may be) truncated. The check is conservative: a
+    state whose rank equals the cap exactly is rejected too.
+    """
+    bonds = mps_bond_profile(circuit, bond_dim)
+    largest = max(bonds)
+    log_value("bond-dim check", f"chi={bond_dim} over {len(bonds)} bonds, "
+                                f"largest {largest}")
+    if largest >= bond_dim:
+        capped = bonds.count(bond_dim)
+        message = (f"bond_dim={bond_dim} is too small: the MPS reaches the "
+                   f"cap at {capped} of {len(bonds)} bonds, so the state is "
+                   "truncated and the sample would not be faithful. Raise "
+                   "--bond-dim and rerun.")
+        log_value("error", message)
+        raise SystemExit(message)
+
+
+def _require_in_sector(total_samples, in_sector_total, n_up, n_dn, bond_dim):
+    """Stop when the sampler leaves the sector: that is truncation, not noise.
+
+    The circuit conserves both spin counts exactly, so post-selection (the
+    default) must never have anything to drop. ``recovery`` runs opt out of
+    this check because they repair the bad shots on purpose.
+    """
+    if in_sector_total == total_samples:
+        return
+    message = (f"{total_samples - in_sector_total} of {total_samples} shots "
+               f"left the ({n_up},{n_dn}) sector at bond_dim={bond_dim}: the "
+               "circuit conserves both counts, so the MPS is truncating. "
+               "Raise --bond-dim and rerun.")
+    log_value("error", message)
+    raise SystemExit(message)
+
+
 def _log_batch_samples(samples, durations, n_orb, n_up, n_dn):
     """Log every batch and the pooled in-sector fraction.
 
@@ -370,11 +409,15 @@ def _sample_batches(model, state, hf, n_up, n_dn, shots, seed, bond_dim,
     n_orb = model.n_orb
     start = time.time()
     circuit = build_lucj_circuit(state, hf.mo_coeff, n_orb, n_up, n_dn)
+    _require_bond_dim(circuit, bond_dim)
     prepared = prepare_circuit(circuit)
     samples, durations = _sample_in_processes(prepared, shots, seed, bond_dim,
                                               n_batches)
     total_samples, in_sector_total = _log_batch_samples(
         samples, durations, n_orb, n_up, n_dn)
+    if not recovery:
+        _require_in_sector(total_samples, in_sector_total, n_up, n_dn,
+                           bond_dim)
 
     pooled = np.concatenate(samples)
     if sample_file:
