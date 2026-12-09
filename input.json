@@ -5,10 +5,11 @@
   "n_up": 3,
   "n_dn": 2,
 
-  "shots": 200000,
-  "n_batches": 30,
+  "shots": 2000000,
+  "n_batches": 1,
   "seed": 42,
   "bond_dim": 64,
+  "sampler": "mps",
 
   "n_reps": 1,
 

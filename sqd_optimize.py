@@ -98,8 +98,9 @@ def expand_determinant_pool(model, determinants, *, coefficient_tolerance=1e-3,
                             max_excitation_order=2, verbose=True):
     """ext-SQD: one amplitude-pruned excitation expansion.
 
-    Returns the extended space, its ground-state energy, and the history of
-    the two solves.
+    Returns the extended space, its ground-state energy, the history of the
+    two solves, and the eigenvector of the final space (for the
+    configuration analysis).
     """
     if coefficient_tolerance <= 0:
         raise ValueError("coefficient_tolerance must be positive")
@@ -111,8 +112,7 @@ def expand_determinant_pool(model, determinants, *, coefficient_tolerance=1e-3,
     history = [{"iteration": 0, "dim": int(len(pool)),
                 "energy": float(energy)}]
     if verbose:
-        log_value("sampled space", f"dim={len(pool):>6}, "
-                                   f"E={energy:.8f} eV")
+        log_value("sampled space", f"dim={len(pool):,}, E={energy:.8f} eV")
 
     selected = _seed_mask(eigenvector, coefficient_tolerance)
     seeds = pool[selected]
@@ -126,13 +126,16 @@ def expand_determinant_pool(model, determinants, *, coefficient_tolerance=1e-3,
     excited = excited_determinants(seeds, model.n_orb, max_excitation_order)
     expanded = np.union1d(
         seeds, np.fromiter(excited, dtype=np.int64, count=len(excited)))
+    if verbose:
+        log_value("expansion", f"{len(seeds):,} seeds, {len(excited):,} "
+                               f"excitation candidates, {len(expanded):,} "
+                               "unique determinants")
     if np.array_equal(expanded, pool):
-        return pool, float(energy), history
+        return pool, float(energy), history, eigenvector
 
-    energy, _ = lowest_eigenpair(project_hamiltonian(model, expanded))
+    energy, eigenvector = lowest_eigenpair(project_hamiltonian(model, expanded))
     history.append({"iteration": 1, "dim": int(len(expanded)),
                     "energy": float(energy)})
     if verbose:
-        log_value("extended space", f"dim={len(expanded):>6}, "
-                                    f"E={energy:.8f} eV")
-    return expanded, float(energy), history
+        log_value("extended space", f"dim={len(expanded):,}, E={energy:.8f} eV")
+    return expanded, float(energy), history, eigenvector

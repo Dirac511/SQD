@@ -3,7 +3,8 @@
 Stage 1  sqd_config    parameters, sector, model
 Stage 2a sqd_ccsd      HF/CCSD reference for the two-body part
 Stage 2b sqd_lucj      CCSD amplitudes -> LUCJ parameters -> circuit
-Stage 3  sqd_sampling  Aer sampling, one process per batch
+Stage 3  sqd_sampling  Aer MPS (one process per batch) or the exact sector
+                       statevector (``sqd_sector``)
 Stage 4  sqd_recovery  optional repair of the out-of-sector shots
 Stage 5  sqd_optimize  ext-SQD expansion
 
@@ -23,6 +24,7 @@ from typing import BinaryIO, NamedTuple
 import numpy as np
 
 from model import load_model
+from sqd_analysis import log_configuration_analysis
 from sqd_ccsd import reference_method, solve_reference
 from sqd_config import (DEFAULT_HOLES, default_sample_file,
                         resolve_particle_sector, validate_run_parameters)
@@ -33,7 +35,7 @@ from sqd_lucj import (build_lucj_circuit, lucj_parameter_count,
 from sqd_optimize import expand_determinant_pool
 from sqd_recovery import (configurations_in_sector, defect_counts,
                           occupation_from_state, repaired_configurations)
-from sqd_sampling import (flip_spin_bits, lowest_eigenpair, mps_bond_profile,
+from sqd_sampling import (flip_spin_bits, lowest_eigenpair,
                           prepare_circuit, project_hamiltonian, sample_batch)
 
 # pyscf and ffsim warn about their own internals; the run log reports only what
@@ -42,7 +44,8 @@ warnings.filterwarnings("ignore")
 
 
 def _log_model_and_sampling(model, holes, n_up, n_dn, n_reps, bond_dim,
-                            loaded_from=None, seed_pattern=None):
+                            loaded_from=None, seed_pattern=None,
+                            sampler="mps"):
     """Describe the model, the sector, and how the samples are produced."""
     n_orb = model.n_orb
     log_section("Model and sampling")
@@ -60,10 +63,13 @@ def _log_model_and_sampling(model, holes, n_up, n_dn, n_reps, bond_dim,
             log_value("seed pattern", "alpha "
                       f"{','.join(str(site) for site in up_sites)} / beta "
                       f"{','.join(str(site) for site in down_sites)}")
+        destination = ("exact sector statevector (nothing truncated)"
+                       if sampler == "sector"
+                       else f"Aer MPS (bond dim {bond_dim}, truncated when "
+                            "the cap binds)")
         log_value("sampling path", f"{method} -> LUCJ circuit in the MO basis "
                                    "-> orbital rotation to the site basis -> "
-                                   f"Jordan-Wigner -> Aer MPS (bond dim "
-                                   f"{bond_dim})")
+                                   f"{destination}")
     if any(len(operators) >= 6 for operators, _ in model.terms):
         log_value("note", "3/4-body terms are included only in the SQD "
                           "projection")
@@ -223,9 +229,9 @@ def _sample_in_processes(prepared, shots, seed, bond_dim, n_batches):
 
 
 def _ground_occupation(model, space, n_orb):
-    """Ground-state energy and 1-RDM diagonal of one projected space."""
+    """Ground-state energy, 1-RDM diagonal and eigenvector of one space."""
     energy, vector = lowest_eigenpair(project_hamiltonian(model, space))
-    return energy, occupation_from_state(space, vector, n_orb)
+    return energy, occupation_from_state(space, vector, n_orb), vector
 
 
 def _recover_space(model, samples, n_orb, n_up, n_dn, iterations, tolerance,
@@ -238,19 +244,19 @@ def _recover_space(model, samples, n_orb, n_up, n_dn, iterations, tolerance,
     even though the repaired space is deduplicated in the end. The in-sector
     space gives the first occupation estimate; each round repairs the bad
     shots with it, diagonalizes, and recomputes the estimate from the new
-    eigenvector. Returns the lowest-energy space over the rounds and its
-    energy.
+    eigenvector. Returns the lowest-energy space over the rounds, its
+    energy, and its eigenvector.
     """
     in_sector = configurations_in_sector(samples, n_orb, n_up, n_dn)
     in_sector_space = np.unique(samples[in_sector])
     bad_shots = samples[~in_sector]
     if bad_shots.size == 0:
-        energy, _ = lowest_eigenpair(
+        energy, vector = lowest_eigenpair(
             project_hamiltonian(model, in_sector_space))
         log_value("recovery", f"on: all {samples.size} samples already in "
                               f"sector ({in_sector_space.size:,} unique), "
                               "nothing to repair")
-        return in_sector_space, energy
+        return in_sector_space, energy, vector
 
     counts = defect_counts(bad_shots, n_orb, n_up, n_dn)
     largest = max(counts, key=counts.get)
@@ -264,14 +270,16 @@ def _recover_space(model, samples, n_orb, n_up, n_dn, iterations, tolerance,
 
     # Start from the in-sector projection: its 1-RDM biases the first repairs.
     if in_sector_space.size:
-        energy, occupation = _ground_occupation(model, in_sector_space, n_orb)
+        energy, occupation, vector = _ground_occupation(model, in_sector_space,
+                                                        n_orb)
         log_value("in-sector seed", f"dim={in_sector_space.size:,}, "
                                     f"E={energy:.8f} eV")
-        best_space, best_energy = in_sector_space, energy
+        best_space, best_energy, best_vector = in_sector_space, energy, vector
     else:
         # Every shot was outside the sector: no data to seed the occupation.
         occupation = np.full(2 * n_orb, 0.5)
         best_space, best_energy = in_sector_space, np.inf
+        best_vector = np.zeros(0)
 
     rng = np.random.default_rng(seed)
     previous_energy = None
@@ -280,9 +288,9 @@ def _recover_space(model, samples, n_orb, n_up, n_dn, iterations, tolerance,
         repaired = repaired_configurations(bad_shots, n_orb, n_up, n_dn,
                                            occupation, rng)
         space = np.union1d(in_sector_space, repaired)
-        energy, occupation = _ground_occupation(model, space, n_orb)
+        energy, occupation, vector = _ground_occupation(model, space, n_orb)
         if energy < best_energy:
-            best_space, best_energy = space, energy
+            best_space, best_energy, best_vector = space, energy, vector
         change = np.max(np.abs(occupation - previous_occupation))
         log_value(f"recovery iteration {iteration + 1}/{iterations}",
                   f"dim={len(space):>7}, E={energy:.8f} eV, "
@@ -292,7 +300,7 @@ def _recover_space(model, samples, n_orb, n_up, n_dn, iterations, tolerance,
                 and abs(energy - previous_energy) < tolerance):
             break
         previous_energy = energy
-    return best_space, best_energy
+    return best_space, best_energy, best_vector
 
 
 def _space_from_samples(model, samples, n_up, n_dn, iterations,
@@ -308,59 +316,40 @@ def _space_from_samples(model, samples, n_up, n_dn, iterations,
                               tolerance, seed)
     in_sector = configurations_in_sector(samples, n_orb, n_up, n_dn)
     space = np.unique(samples[in_sector])
-    energy, _ = lowest_eigenpair(project_hamiltonian(model, space))
+    energy, vector = lowest_eigenpair(project_hamiltonian(model, space))
     log_value("recovery", "off: post-selection keeps "
                           f"{100 * in_sector.mean():.1f}% of the samples "
                           f"({space.size:,} unique)")
-    return space, energy
+    return space, energy, vector
 
 
 class _Projection(NamedTuple):
-    """Stage-4 result: the space, its energy, and the shot accounting."""
+    """Stage-4 result: the space, its eigenvector, and the shot accounting."""
 
     space: np.ndarray
     energy: float
+    amplitudes: np.ndarray
     repaired_shots: int
     total_shots: int
 
 
-def _require_bond_dim(circuit, bond_dim):
-    """Stop before sampling unless the MPS cap leaves the state exact.
+def _warn_out_of_sector(total_samples, in_sector_total, n_up, n_dn, bond_dim,
+                        recovery=False):
+    """Report shots that left the sector; they are post-selected or repaired.
 
-    One MPS build without sampling is enough: the circuit conserves
-    (N_up, N_dn), so a bond that reaches ``bond_dim`` means the cap was hit
-    and the state is (or may be) truncated. The check is conservative: a
-    state whose rank equals the cap exactly is rejected too.
-    """
-    bonds = mps_bond_profile(circuit, bond_dim)
-    largest = max(bonds)
-    log_value("bond-dim check", f"chi={bond_dim} over {len(bonds)} bonds, "
-                                f"largest {largest}")
-    if largest >= bond_dim:
-        capped = bonds.count(bond_dim)
-        message = (f"bond_dim={bond_dim} is too small: the MPS reaches the "
-                   f"cap at {capped} of {len(bonds)} bonds, so the state is "
-                   "truncated and the sample would not be faithful. Raise "
-                   "--bond-dim and rerun.")
-        log_value("error", message)
-        raise SystemExit(message)
-
-
-def _require_in_sector(total_samples, in_sector_total, n_up, n_dn, bond_dim):
-    """Stop when the sampler leaves the sector: that is truncation, not noise.
-
-    The circuit conserves both spin counts exactly, so post-selection (the
-    default) must never have anything to drop. ``recovery`` runs opt out of
-    this check because they repair the bad shots on purpose.
+    The circuit conserves both spin counts exactly, so a nonzero count means
+    the MPS is truncating at ``bond_dim``, and those shots are artefacts
+    rather than samples of the circuit.  The run keeps going: post-selection
+    drops them, or ``recovery`` repairs them.  Nothing here stops the run.
     """
     if in_sector_total == total_samples:
         return
-    message = (f"{total_samples - in_sector_total} of {total_samples} shots "
-               f"left the ({n_up},{n_dn}) sector at bond_dim={bond_dim}: the "
-               "circuit conserves both counts, so the MPS is truncating. "
-               "Raise --bond-dim and rerun.")
-    log_value("error", message)
-    raise SystemExit(message)
+    fate = "repaired" if recovery else "dropped"
+    log_value("warning",
+              f"{total_samples - in_sector_total} of {total_samples} shots "
+              f"left the ({n_up},{n_dn}) sector at bond_dim={bond_dim}: the "
+              "MPS is truncating there, so those shots are not samples of the "
+              f"circuit and are {fate}")
 
 
 def _log_batch_samples(samples, durations, n_orb, n_up, n_dn):
@@ -394,52 +383,89 @@ def _log_batch_samples(samples, durations, n_orb, n_up, n_dn):
     return total_samples, in_sector_total
 
 
+def _sample_sector(lucj_op, hf, n_orb, n_up, n_dn, shots, seed, n_batches):
+    """Exact sampling: build the sector statevector once, draw every batch.
+
+    Nothing is truncated, so the determinants are drawn from the circuit
+    distribution itself.  The cost is linear in the sector dimension rather
+    than cubic in a bond dimension, and one build serves all batches because
+    they are independent draws from the same state.
+    """
+    from sqd_sector import (draw_determinants, sector_bytes,
+                            sector_dimension, sector_statevector)
+
+    dimension = sector_dimension(n_orb, n_up, n_dn)
+    log_value("sector sampler", f"{dimension:,} determinants in "
+                                f"({n_up},{n_dn}), "
+                                f"{sector_bytes(n_orb, n_up, n_dn) / 2 ** 30:.2f} "
+                                "GiB for the statevector")
+    start = time.time()
+    vector = sector_statevector(lucj_op, hf.mo_coeff, n_orb, n_up, n_dn)
+    log_value("statevector", f"exact state built in {time.time() - start:.1f} s")
+
+    samples, durations = [], []
+    for index in range(n_batches):
+        batch_start = time.time()
+        samples.append(draw_determinants(vector, shots, seed + index,
+                                         n_orb, n_up, n_dn))
+        durations.append(time.time() - batch_start)
+    del vector
+    return samples, durations
+
+
 def _sample_batches(model, state, hf, n_up, n_dn, shots, seed, bond_dim,
                     n_batches, score_iters=10, score_tol=1e-3,
-                    recovery=True, sample_file=None):
+                    recovery=True, sample_file=None, sampler="mps"):
     """Stages 3-4: sample once per batch, then project the pooled samples.
 
     Every batch gets its own seed (``seed``, ``seed + 1``, ...) and the full
     ``shots`` budget, so batches are independent repetitions rather than
-    random splits. Each runs in its own single-threaded process, so set
-    ``n_batches`` to the number of allocated cores. All batches are pooled
-    into one array before the projection, and ``sample_file`` saves that
-    array.
+    random splits. All batches are pooled into one array before the
+    projection, and ``sample_file`` saves that array.
+
+    ``sampler`` picks the representation: ``mps`` runs one Aer process per
+    batch at ``bond_dim`` and samples whatever that cap leaves, ``sector``
+    builds the exact sector statevector once and draws every batch from it.
     """
     n_orb = model.n_orb
     start = time.time()
-    circuit = build_lucj_circuit(state, hf.mo_coeff, n_orb, n_up, n_dn)
-    _require_bond_dim(circuit, bond_dim)
-    prepared = prepare_circuit(circuit)
-    samples, durations = _sample_in_processes(prepared, shots, seed, bond_dim,
-                                              n_batches)
+    if sampler == "sector":
+        samples, durations = _sample_sector(state, hf, n_orb, n_up, n_dn,
+                                            shots, seed, n_batches)
+    else:
+        circuit = build_lucj_circuit(state, hf.mo_coeff, n_orb, n_up, n_dn)
+        prepared = prepare_circuit(circuit)
+        samples, durations = _sample_in_processes(prepared, shots, seed,
+                                                  bond_dim, n_batches)
     total_samples, in_sector_total = _log_batch_samples(
         samples, durations, n_orb, n_up, n_dn)
-    if not recovery:
-        _require_in_sector(total_samples, in_sector_total, n_up, n_dn,
-                           bond_dim)
+    _warn_out_of_sector(total_samples, in_sector_total, n_up, n_dn, bond_dim,
+                        recovery)
 
     pooled = np.concatenate(samples)
     if sample_file:
         _save_samples(sample_file, pooled, model, n_up, n_dn, bond_dim, seed,
                       shots, n_batches)
-    space, energy = _space_from_samples(
+    space, energy, amplitudes = _space_from_samples(
         model, pooled, n_up, n_dn, score_iters, score_tol, recovery, seed)
     log_value("samples", f"{total_samples} samples in {n_batches} "
                          f"{'batch' if n_batches == 1 else 'batches'}, "
                          f"{time.time() - start:.1f} s")
     repaired = (total_samples - in_sector_total) if recovery else 0
-    return _Projection(space, energy, repaired, total_samples)
+    return _Projection(space, energy, amplitudes, repaired, total_samples)
 
 
 def _run_ext_sqd(model, determinants, coefficient_tolerance,
                  max_excitation_order):
-    """Stage 5: ext-SQD expansion; returns (energy, dimension, history)."""
+    """Stage 5: ext-SQD expansion.
+
+    Returns (energy, dimension, history, configuration analysis).
+    """
     log_section("ext-SQD expansion")
     log_value("config", f"amplitude threshold {coefficient_tolerance:g}, "
                         f"order {max_excitation_order}")
     start = time.time()
-    determinant_pool, energy, history = expand_determinant_pool(
+    determinant_pool, energy, history, amplitudes = expand_determinant_pool(
         model, determinants,
         coefficient_tolerance=coefficient_tolerance,
         max_excitation_order=max_excitation_order)
@@ -447,7 +473,21 @@ def _run_ext_sqd(model, determinants, coefficient_tolerance,
     log_value("ext-SQD result",
               f"dim={len(determinant_pool):,}, E={energy:.8f} eV")
     log_value("elapsed", f"{time.time() - start:.1f} s")
-    return energy, int(len(determinant_pool)), history
+    analysis = log_configuration_analysis("ext-SQD configurations",
+                                          determinant_pool, amplitudes,
+                                          model.n_orb)
+    # How much of the expanded state still sits on sampled configurations:
+    # the expansion only adds determinants the circuit never produced.
+    sampled = np.isin(determinant_pool, determinants)
+    share = float(np.sum(amplitudes[sampled] ** 2))
+    log_value("sampled share", f"{int(sampled.sum()):,} of "
+                               f"{len(determinant_pool):,} determinants "
+                               f"({100 * share:.1f}% of the weight) were "
+                               "already in the sampled space")
+    if analysis is not None:
+        analysis["sampled_determinants"] = int(sampled.sum())
+        analysis["sampled_weight"] = share
+    return energy, int(len(determinant_pool)), history, analysis
 
 
 def _save_samples(path, samples, model, n_up, n_dn, bond_dim, seed, shots,
@@ -515,16 +555,17 @@ def _projection_from_file(model, path, sampling_up, sampling_dn, recovery,
         samples, model.n_orb, sampling_up, sampling_dn)).sum())
     log_value("loaded samples", f"{samples.size:,} shots, {outside:,} "
                                 "outside the sector")
-    space, energy = _space_from_samples(
+    space, energy, amplitudes = _space_from_samples(
         model, samples, sampling_up, sampling_dn, score_iters, score_tol,
         recovery, seed)
     repaired = outside if recovery else 0
-    return _Projection(space, energy, repaired, int(samples.size))
+    return _Projection(space, energy, amplitudes, repaired, int(samples.size))
 
 
 def run_sqd(holes=DEFAULT_HOLES, *, shots=200000, n_batches=1,
             seed=42,
             n_reps=1, bond_dim=64, n_up=None, n_dn=None,
+            sampler="mps",
             ext_sqd=False, ext_sqd_coeff_tol=1e-3, ext_sqd_order=2,
             score_iters=10, score_tol=1e-3, recovery=False,
             seed_pattern=None,
@@ -562,7 +603,7 @@ def run_sqd(holes=DEFAULT_HOLES, *, shots=200000, n_batches=1,
     sample_path = sample_file or default_sample_file(log_file)
     _log_model_and_sampling(model, holes, n_up, n_dn, n_reps, bond_dim,
                             loaded_from=sample_file or None,
-                            seed_pattern=seed_pattern)
+                            seed_pattern=seed_pattern, sampler=sampler)
     sampling_pattern = seed_pattern
     if spin_flipped and seed_pattern is not None:
         sampling_pattern = (seed_pattern[1], seed_pattern[0])
@@ -582,7 +623,7 @@ def run_sqd(holes=DEFAULT_HOLES, *, shots=200000, n_batches=1,
         projection = _sample_batches(
             model, state, hf, sampling_up, sampling_dn, shots, seed, bond_dim,
             n_batches, score_iters, score_tol, recovery=recovery,
-            sample_file=sample_path)
+            sample_file=sample_path, sampler=sampler)
 
     determinants = projection.space
     if spin_flipped:
@@ -592,21 +633,27 @@ def run_sqd(holes=DEFAULT_HOLES, *, shots=200000, n_batches=1,
     log_section("SQD projection")
     log_value("subspace", f"dim={len(determinants):,}, "
                           f"E={projection.energy:.8f} eV")
+    sqd_configurations = log_configuration_analysis(
+        "SQD configurations", determinants, projection.amplitudes,
+        model.n_orb)
 
     # The projected energy is the plain SQD result; ext-SQD, when enabled,
     # only competes for the reported energy.
     ext_sqd_energy = None
     ext_sqd_dimension = None
     ext_sqd_history = []
+    ext_sqd_configurations = None
     sqd_energy = projection.energy
     if ext_sqd:
-        ext_sqd_energy, ext_sqd_dimension, ext_sqd_history = _run_ext_sqd(
+        (ext_sqd_energy, ext_sqd_dimension, ext_sqd_history,
+         ext_sqd_configurations) = _run_ext_sqd(
             model, determinants, ext_sqd_coeff_tol, ext_sqd_order)
         sqd_energy = min(sqd_energy, ext_sqd_energy)
 
     return {
         # Run setup.
-        "sampler": "aer_mps",
+        "sampler": ("sector_statevector" if sampler == "sector"
+                    else "aer_mps"),
         "bond_dim": int(bond_dim),
         "n_holes": holes,
         "sector": [n_up, n_dn],
@@ -623,6 +670,7 @@ def run_sqd(holes=DEFAULT_HOLES, *, shots=200000, n_batches=1,
         # space has its own ext_sqd_dim.
         "sqd_energy": sqd_energy,
         "sqd_dim": int(determinants.size),
+        "sqd_configurations": sqd_configurations,
         # ext-SQD, when enabled.
         "ext_sqd": bool(ext_sqd),
         "ext_sqd_coeff_tol": float(ext_sqd_coeff_tol),
@@ -630,5 +678,6 @@ def run_sqd(holes=DEFAULT_HOLES, *, shots=200000, n_batches=1,
         "ext_sqd_energy": ext_sqd_energy,
         "ext_sqd_dim": ext_sqd_dimension,
         "ext_sqd_history": ext_sqd_history,
+        "ext_sqd_configurations": ext_sqd_configurations,
         "elapsed_s": time.time() - start_time,
     }

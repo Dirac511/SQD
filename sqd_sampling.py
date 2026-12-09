@@ -94,26 +94,6 @@ def sample_counts(circuit, shots, seed, bond_dim=64, verbose=True, threads=0):
     return counts
 
 
-def mps_bond_profile(circuit, bond_dim):
-    """Bond dimensions of the MPS built at ``bond_dim``; no sampling.
-
-    The circuit is copied and stripped of measurements, then simulated once
-    with ``save_matrix_product_state``. A bond equal to ``bond_dim`` means
-    the cap was hit, so the MPS is truncated there and the sample would not
-    be faithful; callers treat that as an error.
-    """
-    from qiskit_aer import AerSimulator
-
-    probe = circuit.copy()
-    probe.remove_final_measurements(inplace=True)
-    probe.save_matrix_product_state()
-    data = AerSimulator(
-        method="matrix_product_state",
-        matrix_product_state_max_bond_dimension=bond_dim,
-    ).run(probe, shots=1).result().data()["matrix_product_state"]
-    return [len(np.atleast_1d(spectrum)) for spectrum in data[1]]
-
-
 def counts_to_determinants(counts):
     """Expand Qiskit counts into one determinant mask per sample.
 

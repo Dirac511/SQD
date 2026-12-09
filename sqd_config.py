@@ -77,7 +77,18 @@ def build_parser():
     parser.add_argument("--seed", type=int, default=42,
                         help="sampling seed; batch i uses seed + i")
     parser.add_argument("--bond-dim", type=int, default=64,
-                        help="maximum Aer MPS bond dimension")
+                        help="maximum Aer MPS bond dimension; a bond that "
+                             "reaches it is truncating, which is logged and "
+                             "the run continues")
+    parser.add_argument(
+        "--sampler", choices=("mps", "sector"), default="mps",
+        help="how the circuit is sampled. 'mps' runs Aer one process per "
+             "batch with every bond capped at --bond-dim, so the shots come "
+             "from whatever that cap leaves. 'sector' builds the exact "
+             "statevector of the (N_up,N_dn) sector: nothing is truncated "
+             "and every shot is drawn from the circuit distribution; the "
+             "cost is linear in the sector dimension (26.9 GiB at 24 "
+             "orbitals / 10 holes)")
 
     # Configuration recovery; off by default, where bad shots are dropped.
     parser.add_argument("--recovery", action=argparse.BooleanOptionalAction,
@@ -250,6 +261,7 @@ def format_run_header(args, log_path, environment):
         ("seed", args.seed),
         ("n_reps", args.n_reps),
         ("bond_dim", args.bond_dim),
+        ("sampler", args.sampler),
         ("recovery", "on" if args.recovery else "off"),
         ("score_iters", args.score_iters),
         ("score_tol", args.score_tol),

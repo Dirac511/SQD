@@ -1,0 +1,16 @@
+#!/bin/bash
+#PBS -q batch
+#PBS -N sqd
+#PBS -l nodes=cu12:ppn=1
+#PBS -l walltime=5:00:00
+#PBS -e err
+#PBS -o out
+
+cd $PBS_O_WORKDIR
+module load anaconda/4
+export HDF5_USE_FILE_LOCKING=FALSE
+date
+
+python -u sqd_main.py
+
+date

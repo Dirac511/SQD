@@ -84,6 +84,7 @@ def main():
             run_sqd(args.holes, shots=args.shots, n_batches=args.n_batches,
                     seed=args.seed, n_reps=args.n_reps,
                     bond_dim=args.bond_dim, n_up=args.n_up, n_dn=args.n_dn,
+                    sampler=args.sampler,
                     ext_sqd=args.ext_sqd,
                     ext_sqd_coeff_tol=args.ext_sqd_coeff_tol,
                     ext_sqd_order=args.ext_sqd_order,
