@@ -472,10 +472,6 @@ def _run_ext_sqd(model, determinants, coefficient_tolerance,
     energy = float(energy)
     log_value("ext-SQD result",
               f"dim={len(determinant_pool):,}, E={energy:.8f} eV")
-    log_value("elapsed", f"{time.time() - start:.1f} s")
-    analysis = log_configuration_analysis("ext-SQD configurations",
-                                          determinant_pool, amplitudes,
-                                          model.n_orb)
     # How much of the expanded state still sits on sampled configurations:
     # the expansion only adds determinants the circuit never produced.
     sampled = np.isin(determinant_pool, determinants)
@@ -484,6 +480,9 @@ def _run_ext_sqd(model, determinants, coefficient_tolerance,
                                f"{len(determinant_pool):,} determinants "
                                f"({100 * share:.1f}% of the weight) were "
                                "already in the sampled space")
+    log_value("elapsed", f"{time.time() - start:.1f} s")
+    analysis = log_configuration_analysis("ext-SQD configurations",
+                                          determinant_pool, amplitudes, model)
     if analysis is not None:
         analysis["sampled_determinants"] = int(sampled.sum())
         analysis["sampled_weight"] = share
@@ -634,8 +633,7 @@ def run_sqd(holes=DEFAULT_HOLES, *, shots=200000, n_batches=1,
     log_value("subspace", f"dim={len(determinants):,}, "
                           f"E={projection.energy:.8f} eV")
     sqd_configurations = log_configuration_analysis(
-        "SQD configurations", determinants, projection.amplitudes,
-        model.n_orb)
+        "SQD configurations", determinants, projection.amplitudes, model)
 
     # The projected energy is the plain SQD result; ext-SQD, when enabled,
     # only competes for the reported energy.

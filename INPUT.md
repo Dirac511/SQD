@@ -62,13 +62,9 @@ Barison, Robledo Moreno and Motta (arXiv:2411.00468), one pass: diagonalize the 
 
 Every run logs a `SQD configurations` block for the projected space, and with `ext_sqd` a second `ext-SQD configurations` block for the expanded space, so the two can be compared line by line:
 
-- `space`: dimension of the determinant space.
-- `amplitude`: largest `|c|` and how many configurations reach `|c| >= 0.1`, `0.01`, `0.001`.
-- `weight`: configurations needed for 50/90/95/99/99.9% of `sum |c|^2`.
-- `effective`: `1 / sum |c|^4`, the number of configurations the weight is effectively spread over.
-- `leading 1/5`: the five largest configurations as the occupied `a:`/`b:` orbitals (holes), with `|c|` and share of the weight.
+- configuration table: same layered labels as the exact-diagonalization report (`O{外上}-上层 d^{10-h}L - O{内顶}-下层 d^{10-h}L - O{外下}`, label `(h↑,h↓,L↑,L↓,O内顶,O外上,O外下)`), with the top 15 configurations by weight, their weight, number of determinants in the space and their label.
 
-The same numbers come back in the run result as `sqd_configurations` and `ext_sqd_configurations`, including the leading occupations.
+The same numbers come back in the run result as `sqd_configurations` and `ext_sqd_configurations`, including the tabulated configuration classes.
 
 ## Reusing saved samples
 

@@ -136,6 +136,4 @@ def expand_determinant_pool(model, determinants, *, coefficient_tolerance=1e-3,
     energy, eigenvector = lowest_eigenpair(project_hamiltonian(model, expanded))
     history.append({"iteration": 1, "dim": int(len(expanded)),
                     "energy": float(energy)})
-    if verbose:
-        log_value("extended space", f"dim={len(expanded):,}, E={energy:.8f} eV")
     return expanded, float(energy), history, eigenvector

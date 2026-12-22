@@ -5,7 +5,7 @@
   "n_up": 3,
   "n_dn": 2,
 
-  "shots": 2000000,
+  "shots": 500000,
   "n_batches": 1,
   "seed": 42,
   "bond_dim": 64,
