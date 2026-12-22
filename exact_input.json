@@ -1,0 +1,8 @@
+{
+  "hamiltonian": "Hamitonian.py",
+  "pressure": 0,
+  "one_body": "reduced_dft",
+  "dft_dir": "DFT_data",
+  "parameter_file": "parameters.txt",
+  "holes": 5
+}

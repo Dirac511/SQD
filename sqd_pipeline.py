@@ -1,19 +1,21 @@
-"""Driver: run the LUCJ + SQD stages in order and report results.
+"""LUCJ + SQD 主流程：按顺序执行各阶段并汇总结果。
 
-Stage 1  sqd_config    parameters, sector, model
-Stage 2a sqd_ccsd      HF/CCSD reference for the two-body part
-Stage 2b sqd_lucj      CCSD amplitudes -> LUCJ parameters -> circuit
-Stage 3  sqd_sampling  Aer MPS (one process per batch) or the exact sector
-                       statevector (``sqd_sector``)
-Stage 4  sqd_recovery  optional repair of the out-of-sector shots
-Stage 5  sqd_optimize  ext-SQD expansion
+整体流程（每个阶段对应一个模块）：
 
-Data shapes used below:
+  阶段 1  sqd_config    读取 input.json，确定模型参数与 (N_up, N_dn) 扇区
+  阶段 2a sqd_ccsd      拟合 HF/CCSD 参考态（只含两体部分）
+  阶段 2b sqd_lucj      把 CCSD 振幅转成 LUCJ 参数并构造稀疏采样电路
+  阶段 3  sqd_sampling  Aer MPS（每个 batch 一个进程）或精确扇区态矢量采样
+  阶段 4  sqd_recovery  可选：修复落在扇区外的采样，或直接丢弃（post-select）
+  阶段 5  sqd_optimize  可选：ext-SQD 在一轮激发展开后再次对角化
 
-* a *shot* is one ``int64`` bitmask (bit ``2p`` alpha, ``2p+1`` beta);
-* a *space* is a sorted array of unique bitmasks, one row per determinant;
-* a *projected energy* is ``<psi|H|psi>`` over that space, with the model
-  constant already included, so it is directly comparable to the run log.
+统一约定（贯穿全部模块）：
+
+* 一个 *det（行列式/组态）* 用 int64 位掩码表示：
+  第 2p 位是轨道 p 的自旋向上空穴，第 2p+1 位是自旋向下空穴；
+* 一个 *space（子空间）* 是排好序、去重后的 det 数组，一行一个行列式；
+* *projected energy（投影能量）* 是在这个子空间上对 H 做变分得到的
+  <psi|H|psi>，已经包含模型常数项，因此可以直接和日志中的 SQD 能量比较。
 """
 import os
 import subprocess
@@ -50,6 +52,12 @@ def _log_model_and_sampling(model, holes, n_up, n_dn, n_reps, bond_dim,
     n_orb = model.n_orb
     log_section("Model and sampling")
     log_value("spatial orbitals", f"{n_orb} spatial / {2 * n_orb} spin")
+    log_value("pressure", f"{float(model.pressure):g} GPa")
+    log_value("one_body", model.one_body)
+    if model.one_body == "full_dft":
+        log_value("dft dir", str(model.dft_dir))
+    else:
+        log_value("parameter file", str(model.parameter_file))
     log_value("holes / sector", f"{holes} holes, (N_up,N_dn)=({n_up},{n_dn})")
     if loaded_from:
         log_value("samples source", f"{loaded_from} (sampling skipped)")
@@ -75,23 +83,24 @@ def _log_model_and_sampling(model, holes, n_up, n_dn, n_reps, bond_dim,
                           "projection")
 
 
-def _prepare_state(model, n_up, n_dn, n_reps, seed_pattern=None):
-    """Stage 2: fix the LUCJ parameters from the converged CCSD amplitudes."""
+def _build_lucj_state(model, n_up, n_dn, n_reps, seed_pattern=None):
+    """Stage 2：先收敛 HF/CCSD 参考态，再把 CCSD 振幅转成 LUCJ 参数。
+
+    返回 ``(hf, lucj_state)``；不优化 LUCJ 参数，直接使用参考态振幅。
+    """
     n_orb = model.n_orb
 
     log_section("HF / CCSD")
-    start = time.time()
     hf, ccsd = solve_reference(model, n_up, n_dn, seed_pattern=seed_pattern)
-    state = lucj_parameters_from_ccsd(hf, ccsd, n_orb, n_reps)
-    n_parameters = lucj_parameter_count(state, n_orb, n_reps)
+    lucj_state = lucj_parameters_from_ccsd(hf, ccsd, n_orb, n_reps)
+    parameter_count = lucj_parameter_count(lucj_state, n_orb, n_reps)
+
+    # 报告参考总能量（包含模型常数），使其可与 SQD 能量直接比较。
     constant = constant_term(model.terms)
-    log_value("energy constant", f"{constant:.6f} eV (included in SQD "
-                                  "energies, excluded from HF/CCSD energies)")
     log_value("reference total", f"{constant + ccsd.e_tot:.6f} eV "
                                  "(constant included, comparable to SQD)")
-    log_value("ansatz parameters", n_parameters)
-    log_value("elapsed", f"{time.time() - start:.1f} s")
-    return hf, state
+    log_value("ansatz parameters", parameter_count)
+    return hf, lucj_state
 
 
 def _allocated_cores():
@@ -124,33 +133,36 @@ class _BatchJob(NamedTuple):
     output: str
     process: subprocess.Popen
     handle: BinaryIO
-    started_at: float
 
 
 def _start_batch(workdir, circuit_path, index, shots, seed, bond_dim):
     """Start one batch in its own process."""
+    import json
     import sys
 
     output = os.path.join(workdir, f"batch_{index}.npz")
     error = os.path.join(workdir, f"batch_{index}.log")
+    job_path = os.path.join(workdir, f"batch_{index}.json")
     worker = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                           "sqd_worker.py")
-    command = [sys.executable, worker, circuit_path, output,
-               "--shots", str(shots), "--seed", str(seed + index),
-               "--bond-dim", str(bond_dim), "--threads", "1"]
+    with open(job_path, "w", encoding="utf-8") as job_file:
+        json.dump({"circuit": circuit_path, "output": output,
+                   "shots": shots, "seed": seed + index,
+                   "bond_dim": bond_dim, "threads": 1}, job_file)
+    command = [sys.executable, worker, job_path]
     handle = open(error, "wb")
     process = subprocess.Popen(command, stdout=subprocess.DEVNULL,
                                stderr=handle)
-    return _BatchJob(index, output, process, handle, time.time())
+    return _BatchJob(index, output, process, handle)
 
 
 def _run_batches(workdir, circuit_path, shots, seed, bond_dim, n_batches,
                  allocated):
     """Run every batch, keeping at most ``allocated`` processes alive.
 
-    Returns ``{index: (output path, wall time)}`` for the batches whose
-    process exited cleanly; a failed batch is simply absent and the caller
-    resamples it in-process.
+    Returns ``{index: output path}`` for the batches whose process exited
+    cleanly; a failed batch is simply absent and the caller resamples it
+    in-process.
     """
     pending = list(range(n_batches))
     active = []
@@ -173,8 +185,7 @@ def _run_batches(workdir, circuit_path, shots, seed, bond_dim, n_batches,
                         f"{job.process.returncode}); sampling it in the "
                         "main process instead")
                 else:
-                    finished[job.index] = (job.output,
-                                           time.time() - job.started_at)
+                    finished[job.index] = job.output
             if pending or active:
                 time.sleep(0.5)
     finally:
@@ -192,7 +203,7 @@ def _sample_in_processes(prepared, shots, seed, bond_dim, n_batches):
     and samples its batch: one batch per core, extra batches in waves. A built
     MPS cannot be shared, because Aer 0.17 does not reproduce the distribution
     after ``set_matrix_product_state``. Returns the raw determinants of every
-    batch in order and their wall times; the projection happens in the parent.
+    batch in order; the projection happens in the parent.
     """
     import shutil
     import tempfile
@@ -209,21 +220,17 @@ def _sample_in_processes(prepared, shots, seed, bond_dim, n_batches):
         finished = _run_batches(workdir, circuit_path, shots, seed, bond_dim,
                                 n_batches, allocated)
 
-        samples, durations = [], []
+        samples = []
         for index in range(n_batches):
             if index in finished:
-                output, duration = finished[index]
-                with np.load(output) as data:
+                with np.load(finished[index]) as data:
                     samples.append(data["determinants"])
-                durations.append(duration)
                 continue
             # The batch process failed: sample it here, at the same seed.
-            batch_start = time.time()
             samples.append(sample_batch(prepared, shots, seed + index,
                                         bond_dim=bond_dim, verbose=False,
                                         threads=1))
-            durations.append(time.time() - batch_start)
-        return samples, durations
+        return samples
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
 
@@ -352,7 +359,7 @@ def _warn_out_of_sector(total_samples, in_sector_total, n_up, n_dn, bond_dim,
               f"circuit and are {fate}")
 
 
-def _log_batch_samples(samples, durations, n_orb, n_up, n_dn):
+def _log_batch_samples(samples, n_orb, n_up, n_dn):
     """Log every batch and the pooled in-sector fraction.
 
     Returns ``(total shots, shots already in the sector)``.
@@ -367,8 +374,7 @@ def _log_batch_samples(samples, durations, n_orb, n_up, n_dn):
         total_samples += count
         log_value(f"batch {index + 1}/{len(samples)} samples",
                   f"{count} configurations / {len(np.unique(sampled))} "
-                  f"unique, {100 * in_sector / count:.1f}% already in sector, "
-                  f"{durations[index]:.0f} s")
+                  f"unique, {100 * in_sector / count:.1f}% already in sector")
 
     fraction = 100 * in_sector_total / total_samples
     print(flush=True)
@@ -379,7 +385,7 @@ def _log_batch_samples(samples, durations, n_orb, n_up, n_dn):
     if in_sector_total < 0.1 * total_samples:
         log_value("note", f"only {fraction:.1f}% of samples were already in "
                           "the sector; the MPS is heavily truncated, so the "
-                          "energy is not converged with respect to --bond-dim")
+                          "energy is not converged with respect to bond_dim")
     return total_samples, in_sector_total
 
 
@@ -399,18 +405,14 @@ def _sample_sector(lucj_op, hf, n_orb, n_up, n_dn, shots, seed, n_batches):
                                 f"({n_up},{n_dn}), "
                                 f"{sector_bytes(n_orb, n_up, n_dn) / 2 ** 30:.2f} "
                                 "GiB for the statevector")
-    start = time.time()
     vector = sector_statevector(lucj_op, hf.mo_coeff, n_orb, n_up, n_dn)
-    log_value("statevector", f"exact state built in {time.time() - start:.1f} s")
 
-    samples, durations = [], []
+    samples = []
     for index in range(n_batches):
-        batch_start = time.time()
         samples.append(draw_determinants(vector, shots, seed + index,
                                          n_orb, n_up, n_dn))
-        durations.append(time.time() - batch_start)
     del vector
-    return samples, durations
+    return samples
 
 
 def _sample_batches(model, state, hf, n_up, n_dn, shots, seed, bond_dim,
@@ -428,17 +430,16 @@ def _sample_batches(model, state, hf, n_up, n_dn, shots, seed, bond_dim,
     builds the exact sector statevector once and draws every batch from it.
     """
     n_orb = model.n_orb
-    start = time.time()
     if sampler == "sector":
-        samples, durations = _sample_sector(state, hf, n_orb, n_up, n_dn,
-                                            shots, seed, n_batches)
+        samples = _sample_sector(state, hf, n_orb, n_up, n_dn,
+                                 shots, seed, n_batches)
     else:
         circuit = build_lucj_circuit(state, hf.mo_coeff, n_orb, n_up, n_dn)
         prepared = prepare_circuit(circuit)
-        samples, durations = _sample_in_processes(prepared, shots, seed,
-                                                  bond_dim, n_batches)
+        samples = _sample_in_processes(prepared, shots, seed,
+                                       bond_dim, n_batches)
     total_samples, in_sector_total = _log_batch_samples(
-        samples, durations, n_orb, n_up, n_dn)
+        samples, n_orb, n_up, n_dn)
     _warn_out_of_sector(total_samples, in_sector_total, n_up, n_dn, bond_dim,
                         recovery)
 
@@ -449,8 +450,7 @@ def _sample_batches(model, state, hf, n_up, n_dn, shots, seed, bond_dim,
     space, energy, amplitudes = _space_from_samples(
         model, pooled, n_up, n_dn, score_iters, score_tol, recovery, seed)
     log_value("samples", f"{total_samples} samples in {n_batches} "
-                         f"{'batch' if n_batches == 1 else 'batches'}, "
-                         f"{time.time() - start:.1f} s")
+                         f"{'batch' if n_batches == 1 else 'batches'}")
     repaired = (total_samples - in_sector_total) if recovery else 0
     return _Projection(space, energy, amplitudes, repaired, total_samples)
 
@@ -464,7 +464,6 @@ def _run_ext_sqd(model, determinants, coefficient_tolerance,
     log_section("ext-SQD expansion")
     log_value("config", f"amplitude threshold {coefficient_tolerance:g}, "
                         f"order {max_excitation_order}")
-    start = time.time()
     determinant_pool, energy, history, amplitudes = expand_determinant_pool(
         model, determinants,
         coefficient_tolerance=coefficient_tolerance,
@@ -480,7 +479,6 @@ def _run_ext_sqd(model, determinants, coefficient_tolerance,
                                f"{len(determinant_pool):,} determinants "
                                f"({100 * share:.1f}% of the weight) were "
                                "already in the sampled space")
-    log_value("elapsed", f"{time.time() - start:.1f} s")
     analysis = log_configuration_analysis("ext-SQD configurations",
                                           determinant_pool, amplitudes, model)
     if analysis is not None:
@@ -568,75 +566,93 @@ def run_sqd(holes=DEFAULT_HOLES, *, shots=200000, n_batches=1,
             ext_sqd=False, ext_sqd_coeff_tol=1e-3, ext_sqd_order=2,
             score_iters=10, score_tol=1e-3, recovery=False,
             seed_pattern=None,
-            hamiltonian="Hamitonian.py", log_file="results/sqd_lucj.log",
-            sample_file=""):
-    """Run the full LUCJ + SQD workflow and return a flat result dict.
+            hamiltonian="Hamitonian.py", pressure=0,
+            one_body="reduced_dft", dft_dir="DFT_data",
+            parameter_file="parameters.txt",
+            log_file="results/sqd_lucj.log", sample_file=""):
+    """运行完整的 LUCJ + SQD 流程，返回一个扁平的结果字典。
 
-    Energies include the model constant. All batches are pooled into one
-    space, built either by repairing the out-of-sector shots (``recovery``)
-    or by dropping them (post-selection), so ``sqd_energy`` is its projection
-    (or the lower ext-SQD energy) and ``sqd_dim`` its dimension. An empty
-    ``sample_file`` computes the samples and saves them next to the log as
-    ``<log stem>_samples.npz``; a path loads them, skips HF/CCSD and sampling,
-    and reruns the projection and ext-SQD.
+    能量均包含模型常数项。所有 batch 的采样会合并成一个子空间；
+    ``recovery=False`` 时直接丢弃扇区外样本（post-select），
+    ``recovery=True`` 时先修复再对角化。返回的 ``sqd_energy`` 是该子空间
+    的投影能量（若开启 ext-SQD，则取普通 SQD 与 ext-SQD 中较低者），
+    ``sqd_dim`` 是投影子空间维数。
+
+    ``sample_file`` 为空时：正常计算参考态并采样，同时把样本保存到日志
+    同目录的 ``<log stem>_samples.npz``。``sample_file`` 指向已有文件时：
+    跳过 HF/CCSD 与采样，直接用保存的样本来做投影和 ext-SQD。
     """
     start_time = time.time()
 
+    # ---------- 1. 输入校验与模型构建 ----------
     validate_run_parameters(
         shots=shots, n_batches=n_batches,
         ext_sqd=ext_sqd, ext_sqd_coeff_tol=ext_sqd_coeff_tol,
         ext_sqd_order=ext_sqd_order,
         score_iters=score_iters, score_tol=score_tol, recovery=recovery)
 
-    model = load_model(hamiltonian)
+    model = load_model(hamiltonian, pressure=pressure, one_body=one_body,
+                       dft_dir=dft_dir, parameter_file=parameter_file)
     n_up, n_dn = resolve_particle_sector(holes, model.n_orb, n_up, n_dn)
     if seed_pattern is not None:
         _check_seed_pattern(seed_pattern, n_up, n_dn, model.n_orb)
-    # Keep the sampled sector with n_up >= n_dn, because pyscf expects a
-    # non-negative spin. The global spin flip is a symmetry of H, so sampling
-    # the mirror image and flipping the determinants is exact.
-    spin_flipped = n_up < n_dn
-    sampling_up, sampling_dn = ((n_dn, n_up) if spin_flipped
-                                else (n_up, n_dn))
-    loading = bool(sample_file)
-    sample_path = sample_file or default_sample_file(log_file)
-    _log_model_and_sampling(model, holes, n_up, n_dn, n_reps, bond_dim,
-                            loaded_from=sample_file or None,
-                            seed_pattern=seed_pattern, sampler=sampler)
-    sampling_pattern = seed_pattern
-    if spin_flipped and seed_pattern is not None:
-        sampling_pattern = (seed_pattern[1], seed_pattern[0])
 
-    # Either reuse the cached shots, or build the reference and sample anew.
-    if loading:
+    # pyscf 要求 N_up >= N_dn，否则自旋为负。
+    # 整个哈密顿量在全局自旋翻转下不变，因此可以在镜像扇区
+    # (N_dn, N_up) 中采样，再把每个行列式的自旋位翻转回来，结果精确等价。
+    need_spin_flip = n_up < n_dn
+    if need_spin_flip:
+        sample_n_up, sample_n_dn = n_dn, n_up
+    else:
+        sample_n_up, sample_n_dn = n_up, n_dn
+
+    load_saved_samples = bool(sample_file)
+    samples_path = sample_file or default_sample_file(log_file)
+    _log_model_and_sampling(
+        model, holes, n_up, n_dn, n_reps, bond_dim,
+        loaded_from=sample_file or None,
+        seed_pattern=seed_pattern, sampler=sampler)
+
+    # 若在镜像扇区采样，参考态的 alpha/beta 种子也要跟着互换。
+    sample_seed_pattern = seed_pattern
+    if need_spin_flip and seed_pattern is not None:
+        sample_seed_pattern = (seed_pattern[1], seed_pattern[0])
+
+    # ---------- 2~4. 取得投影结果 ----------
+    if load_saved_samples:
+        # 路径 A：复用已有样本，跳过参考态与采样。
         projection = _projection_from_file(
-            model, sample_file, sampling_up, sampling_dn, recovery,
+            model, sample_file, sample_n_up, sample_n_dn, recovery,
             score_iters, score_tol, seed)
     else:
-        if spin_flipped:
-            log_value("sector note",
-                      f"sampling in ({sampling_up},{sampling_dn}) and flipping "
-                      f"samples to ({n_up},{n_dn})")
-        hf, state = _prepare_state(model, sampling_up, sampling_dn, n_reps,
-                                   sampling_pattern)
+        # 路径 B：构建参考态 + LUCJ 参数，再采样并投影。
+        if need_spin_flip:
+            log_value(
+                "sector note",
+                f"sampling in ({sample_n_up},{sample_n_dn}) and flipping "
+                f"samples to ({n_up},{n_dn})")
+        hf, lucj_state = _build_lucj_state(
+            model, sample_n_up, sample_n_dn, n_reps, sample_seed_pattern)
         projection = _sample_batches(
-            model, state, hf, sampling_up, sampling_dn, shots, seed, bond_dim,
-            n_batches, score_iters, score_tol, recovery=recovery,
-            sample_file=sample_path, sampler=sampler)
+            model, lucj_state, hf, sample_n_up, sample_n_dn,
+            shots, seed, bond_dim, n_batches, score_iters, score_tol,
+            recovery=recovery, sample_file=samples_path, sampler=sampler)
 
+    # ---------- 5. 回到目标扇区并分析构型 ----------
     determinants = projection.space
-    if spin_flipped:
-        # The global spin flip is a symmetry of H, so the energy carries over
-        # from the mirrored space unchanged.
+    if need_spin_flip:
+        # 哈密顿量具有全局自旋翻转对称性，能量在翻转前后不变。
         determinants = flip_spin_bits(determinants, model.n_orb)
+
     log_section("SQD projection")
     log_value("subspace", f"dim={len(determinants):,}, "
                           f"E={projection.energy:.8f} eV")
     sqd_configurations = log_configuration_analysis(
         "SQD configurations", determinants, projection.amplitudes, model)
 
-    # The projected energy is the plain SQD result; ext-SQD, when enabled,
-    # only competes for the reported energy.
+    # ---------- 6. 可选的 ext-SQD 展开 ----------
+    # 普通投影能量始终记录在 projection.energy；
+    # ext-SQD 开启时再单独计算，最终能量取两者较低值。
     ext_sqd_energy = None
     ext_sqd_dimension = None
     ext_sqd_history = []
@@ -648,28 +664,32 @@ def run_sqd(holes=DEFAULT_HOLES, *, shots=200000, n_batches=1,
             model, determinants, ext_sqd_coeff_tol, ext_sqd_order)
         sqd_energy = min(sqd_energy, ext_sqd_energy)
 
+    # ---------- 7. 汇总返回结果 ----------
     return {
-        # Run setup.
+        # 运行设置
         "sampler": ("sector_statevector" if sampler == "sector"
                     else "aer_mps"),
         "bond_dim": int(bond_dim),
         "n_holes": holes,
         "sector": [n_up, n_dn],
+        "pressure": float(model.pressure),
+        "one_body": model.one_body,
+        "dft_dir": str(model.dft_dir),
+        "parameter_file": str(model.parameter_file),
         "shots": int(projection.total_shots),
         "repaired_shots": int(projection.repaired_shots),
         "n_batches": int(n_batches),
         "score_iters": int(score_iters),
         "score_tol": float(score_tol),
         "recovery": bool(recovery),
-        "sample_file": sample_path,
-        "loaded_samples": loading,
-        # Result: the plain projection, or the lower ext-SQD energy. The
-        # dimension reported here is always the projection space; the extended
-        # space has its own ext_sqd_dim.
+        "sample_file": samples_path,
+        "loaded_samples": load_saved_samples,
+        # SQD 结果：sqd_dim 是投影子空间的维数；
+        # ext-SQD 的维数单独放在 ext_sqd_dim。
         "sqd_energy": sqd_energy,
         "sqd_dim": int(determinants.size),
         "sqd_configurations": sqd_configurations,
-        # ext-SQD, when enabled.
+        # ext-SQD 结果（未开启时为 None）
         "ext_sqd": bool(ext_sqd),
         "ext_sqd_coeff_tol": float(ext_sqd_coeff_tol),
         "ext_sqd_order": int(ext_sqd_order),

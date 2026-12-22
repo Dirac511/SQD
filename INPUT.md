@@ -1,10 +1,16 @@
 # input.json parameters
 
-`python sqd_main.py` requires `input.json` in the working directory (pass another file as the first argument to use it instead) and exits if it is missing. The file is strict JSON; CLI options override it, and parentheses give the default used when a key is omitted. Energies are in eV.
+`python sqd_main.py` reads `input.json` in the working directory and exits if it is missing. The file is strict JSON; no command-line options are accepted, and parentheses give the default used when a key is omitted. `pattern.py` reads `input.json` as well; `exact_solve.py` reads `exact_input.json` (separate input file, see below). Energies are in eV.
 
 ## Model and particle sector
 
 - `hamiltonian` (`Hamitonian.py`): module defining `N_ORB` and `build_hamiltonian`. The current default is the 15-orbital (30-qubit) model with two outer apical O p_z orbitals.
+- `pressure` (`0`): pressure in GPa; selects the parameter block in `parameter_file` and the DFT data file `Ni2O11_<pressure>GPa_ED.dat`.
+- `one_body` (`reduced_dft`): non-interacting one-body terms; `reduced_dft` reads the parameters from `parameter_file`, `full_dft` reads the full DFT one-body matrix from `dft_dir`.
+- `dft_dir` (`DFT_data`): directory holding the `Ni2O11_<pressure>GPa_ED.dat` files used when `one_body` is `full_dft`.
+- `parameter_file` (`parameters.txt`): pressure-block parameter file used when `one_body` is `reduced_dft`.
+
+`Hamitonian.py` itself holds only the built-in physical constants (Coulomb/Kanamori parameters, `DELTA`, orbital geometry); all model settings come from the input file above.
 - `holes` (5): total holes, 0..2*N_ORB (0..30 for 15 orbitals).
 - `n_up`, `n_dn` (null): spin-up / spin-down holes. Both null: `n_dn = holes // 2`, `n_up = holes - n_dn`. One given: the other is `holes` minus it. Both given: they must sum to `holes` and lie in 0..N_ORB.
 
@@ -39,10 +45,7 @@ The pattern only picks the SCF basin: it is a determinant guess, not the ansatz.
 
 Robledo-Moreno et al. (arXiv:2405.05068). In-sector determinants are deduplicated, while every bad shot is repaired once. A repaired shot loses `|delta|` electrons from, or gains them into, orbitals drawn without replacement with weight `|x_p - n_p|`; alpha and beta are independent, so every repair lands in (N_up, N_dn). Each round diagonalizes the recovered space, recomputes `n_p` from the eigenvector, and repeats; the lowest energy over the rounds is reported with its space. With `recovery` off the same in-sector deduplication and diagonalization happen once, and the log reports the kept fraction.
 
-```bash
-python sqd_main.py input.json --recovery --score-iters 10   # repair out-of-sector shots
-python sqd_main.py input.json --no-recovery                 # post-select them away
-```
+Set `recovery` to `true` in `input.json` to repair out-of-sector shots and iterate; `false` post-selects them away. The other parameters are changed the same way, by editing `input.json`.
 
 ## LUCJ circuit
 
@@ -70,20 +73,26 @@ The same numbers come back in the run result as `sqd_configurations` and `ext_sq
 
 - `sample_file` (empty): when empty, the pooled raw shots are saved next to the log as `<log stem>_samples.npz` (for `results/sqd_lucj.log` that is `results/sqd_lucj_samples.npz`); a path loads samples instead, skips HF/CCSD and sampling, and reruns the projection (post-selection or `recovery`) and ext-SQD with the current settings. The samples must belong to the same model, holes and sector.
 
-```bash
-python sqd_main.py input.json --ext-sqd-coeff-tol 0.005
-python sqd_main.py input.json --sample-file results/sqd_lucj_samples.npz --ext-sqd-coeff-tol 0.005 --log-file results/scan_tol5e3.log
-```
+Set `sample_file` in `input.json` to load saved shots instead of resampling: HF/CCSD and sampling are skipped and stages 4-5 are rerun with the current settings, so `recovery`, `score_iters`, `score_tol`, `seed` and the ext-SQD threshold can be scanned without resampling. Repeated shots are kept in the file: recovery needs the multiplicities of the bad shots.
 
-The second command reruns stages 4-5 only, so `recovery`, `score_iters`, `score_tol`, `seed` and the ext-SQD threshold can be scanned without resampling. Repeated shots are kept in the file: recovery needs the multiplicities of the bad shots.
-
-## Run output and CLI
+## Run output
 
 - `log_file` (`results/sqd_lucj.log`): log path, relative to the working directory; missing parent directories are created. Every line is `timestamp | elapsed | message`, with the elapsed time counted from process start.
+- Run with `python sqd_main.py`; command-line options are rejected.
+
+## Exact diagonalization input (`exact_input.json`)
+
+`exact_solve.py` takes no command-line arguments and reads `exact_input.json` in the working directory; `pattern.py` reads `input.json` (it shares the SQD model/sector settings). The model keys (`hamiltonian`, `pressure`, `one_body`, `dft_dir`, `parameter_file`) control the Hamiltonian; `holes` selects the hole count.
+
+- `hamiltonian` (`Hamitonian.py`): module defining `N_ORB` and `build_hamiltonian`.
+- `pressure` (`0`): pressure in GPa; selects the block in `parameter_file` and the DFT file `Ni2O11_<pressure>GPa_ED.dat`.
+- `one_body` (`reduced_dft`): `reduced_dft` or `full_dft`.
+- `dft_dir` (`DFT_data`): directory holding the DFT one-body files.
+- `parameter_file` (`parameters.txt`): pressure-block parameter file.
+- `holes` (`5`): number of holes to diagonalize.
+
+`exact_solve.py` always runs the full calculation: all Sz sectors, the spin-state table and the layered configuration table, then saves `results/exact_<holes>h_<pressure>GPa.txt` (`results_DFT/...` for `full_dft`).
 
 ```bash
-python sqd_main.py input.json --shots 20000
-python sqd_main.py input.json --no-seeded-reference
-python sqd_main.py input.json --ext-sqd
-python sqd_main.py input.json --log-file results/run5.log
+python exact_solve.py
 ```

@@ -1,11 +1,10 @@
-"""Configuration analysis of the SQD and ext-SQD eigenstates.
+"""SQD / ext-SQD 本征态的构型分析（输出分层构型表）。
 
-Both stages end in a normalized eigenvector over a fixed determinant space.
-The configuration table follows ``exact_solve.report_configurations``:
-determinants are grouped into the same layered labels (h_up, h_dn, L_up,
-L_dn, O_in, O_out_up, O_out_dn) and the heaviest configurations are listed
-with their weight, number of determinants and label, so the sampled and the
-expanded spaces can be compared line by line.
+SQD 与 ext-SQD 的最后一步都是在固定行列式空间上对哈密顿量做投影并
+对角化，得到一个归一化本征矢。这里按与精确对角化完全相同的分层标签
+``(h_up, h_dn, L_up, L_dn, O内顶, O外上, O外下)`` 统计权重，
+输出权重最高的构型类、每类的权重、组态数和标签，便于与 ED 结果逐行比较。
+上下层互换的两个标签视为同一构型类，权重与组态数合并。
 """
 import numpy as np
 
@@ -44,7 +43,7 @@ def log_configuration_analysis(heading, determinants, amplitudes, model,
 
     n_holes = int(determinants[0]).bit_count()
     log_line("")
-    log_line("构型占比（分层标签，不合并上下层）")
+    log_line("构型占比（分层标签，上下层互换归为一类）")
     log_line("  标签 = O{外上}-上层 d^{10-h}L - O{内顶}-下层 d^{10-h}L "
              "- O{外下}；h 为该层 e_g 空穴数，L = 面内 O 空穴")
     log_line("  分层标签 (h↑,h↓,L↑,L↓,O内顶,O外上,O外下)")

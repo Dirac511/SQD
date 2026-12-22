@@ -1,12 +1,12 @@
-"""Stage 5: ext-SQD subspace expansion (Barison et al., arXiv:2411.00468).
+"""阶段 5：ext-SQD 子空间展开（Barison 等，arXiv:2411.00468）。
 
-One pass: diagonalize the SQD space, drop configurations with |c_k| below
-``coefficient_tolerance``, add the same-sector singles/doubles of the
-survivors, and diagonalize again. The discarded tail carries little weight,
-and the excitations replace it with determinants that matter.
+只做一轮：
+1. 先在 SQD 采样空间里对角化，得到基态振幅；
+2. 丢弃 |c_k| < coefficient_tolerance 的构型，保留权重大的“种子”；
+3. 对每个种子生成同扇区的单激发/双激发行列式，加入子空间；
+4. 在扩展后的子空间里再对角化一次。
 
-Excitations use each configuration's own occupied and empty orbitals; the HF
-reference of Eq. 6 in the paper loses accuracy on these recovered spaces.
+激发使用的是每个构型自身的占据轨道和空轨道（而不是固定的 HF 参考）。
 """
 from itertools import combinations
 

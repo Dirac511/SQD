@@ -1,8 +1,10 @@
-"""Stage 2b: CCSD amplitudes -> LUCJ operator -> measured JW circuit.
+"""阶段 2b：CCSD 振幅 -> LUCJ 算符 -> 可测量的 Jordan-Wigner 电路。
 
-``lucj_parameters_from_ccsd`` builds ffsim LUCJ parameters from the
-``sqd_ccsd`` amplitudes, and ``build_lucj_circuit`` expands the operator into
-a circuit of single-qubit rotations, ``cx`` and measurements.
+主要函数：
+* ``lucj_parameters_from_ccsd``：把 CCSD 的 t1/t2 振幅转换为 ffsim 的 LUCJ 参数
+  （不优化，直接作为初值使用）；
+* ``build_lucj_circuit``：构造完整电路：MO 基下用 X 门制备 HF 参考态，
+  施加 LUCJ 层，再旋转回哈密顿量的站点基，最后加测量。
 """
 import numpy as np
 

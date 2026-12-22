@@ -1,16 +1,48 @@
-"""Stage 1: run parameters and particle-number sector.
+"""阶段 1：运行参数（input.json）与粒子数扇区。
 
-This module owns the CLI/JSON schema (``build_parser``/``parse_args``) and the
-hole-count to (N_up, N_dn) mapping (``resolve_particle_sector``), so a run can
-be described and validated before any expensive work starts.
+本模块统一定义：
+* input.json 的字段模式和默认值（``DEFAULTS``）；
+* 参数读取与校验（``parse_args``）；
+* 把总空穴数 holes 分解成 (N_up, N_dn)（``resolve_particle_sector``）；
+* 运行环境版本与日志抬头文本（``runtime_versions`` / ``format_run_header``）。
+
+所有子程序不接受命令行参数，参数只能来自输入文件。
 """
-import argparse
 import json
 import os
 import sys
+from types import SimpleNamespace
 
 DEFAULT_HOLES = 5
 DEFAULT_CONFIG = "input.json"
+ONE_BODY_CHOICES = ("reduced_dft", "full_dft")
+DEFAULTS = {
+    "log_file": "results/sqd_lucj.log",
+    "hamiltonian": "Hamitonian.py",
+    "holes": DEFAULT_HOLES,
+    "pressure": 0,
+    "one_body": "reduced_dft",
+    "dft_dir": "DFT_data",
+    "parameter_file": "parameters.txt",
+    "n_up": None,
+    "n_dn": None,
+    "n_reps": 1,
+    "seeded_reference": False,
+    "seed_alpha": "",
+    "seed_beta": "",
+    "shots": 200000,
+    "n_batches": 1,
+    "seed": 42,
+    "bond_dim": 64,
+    "sampler": "mps",
+    "recovery": False,
+    "score_iters": 10,
+    "score_tol": 1e-3,
+    "ext_sqd": False,
+    "ext_sqd_coeff_tol": 1e-3,
+    "ext_sqd_order": 2,
+    "sample_file": "",
+}
 
 
 def default_sample_file(log_path):
@@ -19,7 +51,7 @@ def default_sample_file(log_path):
 
 
 def load_config(path):
-    """Read run parameters (JSON object); keys match CLI option names."""
+    """Read the run parameters from a JSON object."""
     try:
         with open(path, encoding="utf-8") as config_file:
             config = json.load(config_file)
@@ -30,100 +62,6 @@ def load_config(path):
     if not isinstance(config, dict):
         raise SystemExit(f"{path}: top-level JSON must be an object")
     return config
-
-
-def build_parser():
-    """Define the command-line interface; its names are the JSON keys."""
-    parser = argparse.ArgumentParser(
-        description="LUCJ + SQD for the La3Ni2O7 p-d model")
-    parser.add_argument(
-        "config", nargs="?",
-        help="input JSON (default: input.json); required")
-
-    # Model and particle sector.
-    parser.add_argument("--hamiltonian", default="Hamitonian.py",
-                        help="path of the Hamiltonian module, which must "
-                             "define N_ORB and build_hamiltonian")
-    parser.add_argument("--holes", type=int, default=DEFAULT_HOLES,
-                        help="total number of holes")
-    parser.add_argument("--n-up", type=int, default=None,
-                        help="spin-up holes (default: derived from --holes)")
-    parser.add_argument("--n-dn", type=int, default=None,
-                        help="spin-down holes (default: derived from --holes)")
-
-    # Reference and circuit: what the samples are drawn from.
-    parser.add_argument("--n-reps", type=int, default=1,
-                        help="number of LUCJ layers")
-    parser.add_argument("--seeded-reference", action=argparse.BooleanOptionalAction,
-                        default=False,
-                        help="start UHF from the seed_alpha/seed_beta pattern "
-                             "(broken symmetry) instead of the default "
-                             "reference")
-    parser.add_argument("--seed-alpha", default="",
-                        help="alpha hole sites of the broken-symmetry seed, "
-                             "e.g. 0,1,2")
-    parser.add_argument("--seed-beta", default="",
-                        help="beta hole sites of the broken-symmetry seed, "
-                             "e.g. 2,3")
-
-    # Sampling.
-    parser.add_argument("--shots", type=int, default=200000,
-                        help="samples per batch; the total is "
-                             "shots * n_batches")
-    parser.add_argument("--n-batches", type=int, default=1,
-                        help="number of independent sampling runs, and the "
-                             "number of sampling processes; set it to the "
-                             "allocated core count")
-    parser.add_argument("--seed", type=int, default=42,
-                        help="sampling seed; batch i uses seed + i")
-    parser.add_argument("--bond-dim", type=int, default=64,
-                        help="maximum Aer MPS bond dimension; a bond that "
-                             "reaches it is truncating, which is logged and "
-                             "the run continues")
-    parser.add_argument(
-        "--sampler", choices=("mps", "sector"), default="mps",
-        help="how the circuit is sampled. 'mps' runs Aer one process per "
-             "batch with every bond capped at --bond-dim, so the shots come "
-             "from whatever that cap leaves. 'sector' builds the exact "
-             "statevector of the (N_up,N_dn) sector: nothing is truncated "
-             "and every shot is drawn from the circuit distribution; the "
-             "cost is linear in the sector dimension (26.9 GiB at 24 "
-             "orbitals / 10 holes)")
-
-    # Configuration recovery; off by default, where bad shots are dropped.
-    parser.add_argument("--recovery", action=argparse.BooleanOptionalAction,
-                        default=False,
-                        help="repair out-of-sector shots and iterate; off by "
-                             "default, where they are post-selected away")
-    parser.add_argument("--score-iters", type=int, default=10,
-                        help="number of self-consistent recovery iterations; "
-                             "only used when --recovery is on")
-    parser.add_argument("--score-tol", type=float, default=1e-3,
-                        help="recovery stops when the energy of consecutive "
-                             "iterations changes less than this")
-
-    # ext-SQD expansion.
-    parser.add_argument(
-        "--ext-sqd", action=argparse.BooleanOptionalAction, default=False,
-        help="enable the single-pass ext-SQD excitation expansion")
-    parser.add_argument(
-        "--ext-sqd-coeff-tol", type=float, default=1e-3,
-        help="drop the SQD configurations with |amplitude| below this "
-             "threshold before applying the excitations")
-    parser.add_argument(
-        "--ext-sqd-order", type=int, default=2,
-        help="maximum excitation order (2 = singles + doubles)")
-
-    # Output and sample reuse.
-    parser.add_argument("--log-file", default="results/sqd_lucj.log",
-                        help="path of the run log; parent directories are "
-                             "created when missing")
-    parser.add_argument("--sample-file", default="",
-                        help="empty saves the raw samples next to the log as "
-                             "<log stem>_samples.npz; a path loads them, skips "
-                             "HF/CCSD and sampling, and reruns the projection "
-                             "and ext-SQD")
-    return parser
 
 
 def parse_sites(value, label):
@@ -150,37 +88,47 @@ def sites_text(value):
 
 
 def parse_args(argv=None):
-    """Parse CLI options; ``input.json`` is required.
+    """Read ``input.json``; omitted keys use the defaults in ``DEFAULTS``.
 
-    A different config file can be passed as the first positional argument.
-    CLI options override values from the file; omitted keys use the built-in
-    defaults documented in INPUT.md.
+    No command-line options are accepted: every parameter comes from the file.
     """
     argv = sys.argv[1:] if argv is None else argv
-    parser = build_parser()
-    # First pass: only locate the config file, before any default applies.
-    args = parser.parse_args(argv)
-
-    config_path = args.config or DEFAULT_CONFIG
-    if not os.path.exists(config_path):
+    if argv:
+        raise SystemExit("不接受命令行参数，请修改 input.json")
+    config = load_config(DEFAULT_CONFIG)
+    unknown = sorted(set(config) - set(DEFAULTS))
+    if unknown:
+        raise SystemExit(f"{DEFAULT_CONFIG}: unknown parameters {unknown}")
+    params = dict(DEFAULTS)
+    params.update(config)
+    try:
+        params["pressure"] = float(params["pressure"])
+    except (TypeError, ValueError):
+        raise SystemExit(f"{DEFAULT_CONFIG}: pressure must be a number")
+    if params["one_body"] not in ONE_BODY_CHOICES:
         raise SystemExit(
-            f"Config file not found: {config_path}; "
-            f"the run requires input.json")
-
-    config = load_config(config_path)
-    # Argument dest names are exactly the accepted JSON keys.
-    known_keys = {action.dest for action in parser._actions}
-    unknown_keys = set(config) - known_keys
-    if unknown_keys:
+            f"{DEFAULT_CONFIG}: one_body must be one of {ONE_BODY_CHOICES}, "
+            f"got {params['one_body']!r}")
+    if params["one_body"] == "reduced_dft" and not params["parameter_file"]:
+        raise SystemExit(f"{DEFAULT_CONFIG}: parameter_file must not be empty")
+    if params["one_body"] == "full_dft" and not params["dft_dir"]:
+        raise SystemExit(f"{DEFAULT_CONFIG}: dft_dir must not be empty")
+    if params["sampler"] not in ("mps", "sector"):
         raise SystemExit(
-            f"{config_path}: unknown parameters {sorted(unknown_keys)}")
-    # The JSON object supplies the defaults; parsing again lets an explicit
-    # CLI option win over its file value.
-    parser.set_defaults(**config)
-    args = parser.parse_args(argv)
-    args.config = config_path
+            f"{DEFAULT_CONFIG}: sampler must be mps or sector, "
+            f"got {params['sampler']!r}")
+    params["config"] = DEFAULT_CONFIG
+    return SimpleNamespace(**params)
 
-    return args
+
+def model_overrides(options):
+    """Model kwargs from parsed input.json options, for ``load_model``."""
+    return {
+        "pressure": options.pressure,
+        "one_body": options.one_body,
+        "dft_dir": options.dft_dir,
+        "parameter_file": options.parameter_file,
+    }
 
 
 def resolve_particle_sector(holes, n_orb, n_up=None, n_dn=None):
@@ -212,17 +160,18 @@ def validate_run_parameters(*, shots, n_batches, ext_sqd,
                             score_iters, score_tol, recovery):
     """Validate run options before any expensive work starts."""
     if shots < 1:
-        raise SystemExit("--shots must be >= 1")
+        raise SystemExit("input.json: shots must be >= 1")
     if n_batches < 1:
-        raise SystemExit("--n-batches must be >= 1")
+        raise SystemExit("input.json: n_batches must be >= 1")
     if ext_sqd and ext_sqd_coeff_tol <= 0:
-        raise SystemExit("--ext-sqd-coeff-tol must be > 0")
+        raise SystemExit("input.json: ext_sqd_coeff_tol must be > 0")
     if ext_sqd and ext_sqd_order < 1:
-        raise SystemExit("--ext-sqd-order must be >= 1")
+        raise SystemExit("input.json: ext_sqd_order must be >= 1")
     if recovery and score_iters < 1:
-        raise SystemExit("--score-iters must be >= 1 when --recovery is on")
+        raise SystemExit(
+            "input.json: score_iters must be >= 1 when recovery is on")
     if score_tol <= 0:
-        raise SystemExit("--score-tol must be > 0")
+        raise SystemExit("input.json: score_tol must be > 0")
 
 
 def runtime_versions():
@@ -252,6 +201,10 @@ def format_run_header(args, log_path, environment):
         ("config", args.config or "-"),
         ("log", log_path),
         ("hamiltonian", args.hamiltonian),
+        ("pressure", args.pressure),
+        ("one_body", args.one_body),
+        ("dft_dir", args.dft_dir),
+        ("parameter_file", args.parameter_file),
         ("holes", args.holes),
         ("sector", sector),
         ("n_up", args.n_up if args.n_up is not None else "auto"),

@@ -1,17 +1,17 @@
-"""Exact-diagonalize a small model and print the physical ground-state pattern.
+"""在 input.json 指定的模型中做精确对角化，并打印占据构型（参考态种子）。
 
-The pattern is taken from the dominant *configuration class* of the exact
-ground state (``d8L - d8`` etc. for the 15-orbital p-d model), and within that
-class from the determinant with the largest amplitude. A rounded top-n
-occupation pattern is printed as a fallback and for comparison.
+做法：
+1. 在 ``input.json`` 的孔数/扇区下求基态；
+2. 取权重最大的构型类（例如 d8L-d8），并在该类内取振幅最大的行列式，
+   把它作为 ``seed_alpha`` / ``seed_beta``；
+3. 同时给出按占据数取整的备选种子。
 
-Degenerate ground states are handled with a tiny random diagonal, so the
-pattern does not depend on the ARPACK start vector.
+对简并基态，用固定的确定性小扰动打破简并，避免结果依赖 ARPACK 的随机
+初值。模型、空穴数和扇区全部来自 input.json，不接受命令行参数。
 
-The printed lists are JSON values for ``seed_alpha``/``seed_beta``; set
-``seeded_reference`` to true in the run config to use them.
+输出的两个列表可以直接填入 input.json 的 ``seed_alpha``/``seed_beta``，
+并配合 ``"seeded_reference": true`` 使用。
 """
-import argparse
 import sys
 from pathlib import Path
 
@@ -25,7 +25,12 @@ sys.path.insert(0, str(HERE))
 from exact_solve import (block_modes, build_sector, config_label,  # noqa: E402
                          mode_groups)
 from model import load_model                        # noqa: E402
+from sqd_config import (model_overrides, parse_args,  # noqa: E402
+                        resolve_particle_sector)
 from sqd_recovery import occupation_from_state      # noqa: E402
+
+DEGENERATE_BIAS = 1e-4
+DEGENERATE_SEED = 0
 
 
 def class_pattern(model, masks, vector):
@@ -66,21 +71,16 @@ def sites_of(mask, n_orb):
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--hamiltonian", default="Hamitonian.py")
-    parser.add_argument("--n-up", type=int, required=True)
-    parser.add_argument("--n-dn", type=int, required=True)
-    parser.add_argument("--bias", type=float, default=1e-4,
-                        help="random diagonal that picks one degenerate "
-                             "ground state")
-    parser.add_argument("--seed", type=int, default=0)
-    args = parser.parse_args()
+    options = parse_args()
+    model = load_model(options.hamiltonian, **model_overrides(options))
+    n_up, n_dn = resolve_particle_sector(
+        options.holes, model.n_orb, options.n_up, options.n_dn)
 
-    model = load_model(args.hamiltonian)
-    hamiltonian, masks, _ = build_sector(model, args.n_up, args.n_dn)
-    rng = np.random.default_rng(args.seed)
+    hamiltonian, masks, _ = build_sector(model, n_up, n_dn)
+    rng = np.random.default_rng(DEGENERATE_SEED)
     values, vectors = eigsh(
-        hamiltonian + sparse.diags(rng.normal(scale=args.bias, size=len(masks))),
+        hamiltonian + sparse.diags(
+            rng.normal(scale=DEGENERATE_BIAS, size=len(masks))),
         k=4, which="SA")
     vector = vectors[:, int(np.argmin(values))]
     energy = float(np.real(vector.conj() @ (hamiltonian @ vector)))
@@ -98,8 +98,8 @@ def main():
 
     occupation = occupation_from_state(masks, vector, model.n_orb)
     alpha, beta = occupation[0::2], occupation[1::2]
-    up = sorted(np.argsort(-alpha)[:args.n_up].tolist())
-    down = sorted(np.argsort(-beta)[:args.n_dn].tolist())
+    up = sorted(np.argsort(-alpha)[:n_up].tolist())
+    down = sorted(np.argsort(-beta)[:n_dn].tolist())
     print("\nrounded occupations (charge only):")
     print(f'  "seed_alpha": {up}')
     print(f'  "seed_beta":  {down}')

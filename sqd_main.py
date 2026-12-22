@@ -1,16 +1,15 @@
-"""LUCJ + SQD entry point: read input.json -> run -> write the run log.
+"""LUCJ + SQD 主入口：读取 input.json -> 运行全流程 -> 同时输出到终端和日志。
 
-Usage:
-  python sqd_main.py                 # input.json (required, in the cwd)
-  python sqd_main.py other.json      # another config file
-  python sqd_main.py input.json --shots 20000     # override one option
+用法：
+  python sqd_main.py                 # 读取当前目录的 input.json
 
-Product: results/sqd_lucj.log (parameters, environment, terminal output).
+不接受任何命令行参数，所有运行参数都来自 input.json（省略的字段使用
+sqd_config.DEFAULTS 中的默认值，详见 INPUT.md）。
+产物：results/sqd_lucj.log（参数、环境信息与完整运行输出）。
 
-CLI options override the file; omitted keys use the defaults in INPUT.md.
-Stages live in sqd_config / sqd_ccsd / sqd_lucj / sqd_sampling /
-sqd_recovery / sqd_optimize, driven by sqd_pipeline.run_sqd (one batch per
-sqd_worker process).
+各阶段实现分别在 sqd_config / sqd_ccsd / sqd_lucj / sqd_sampling /
+sqd_recovery / sqd_optimize，由 sqd_pipeline.run_sqd 串联调度
+（每个 batch 对应一个 sqd_worker 进程）。
 """
 import os
 import sys
@@ -59,10 +58,11 @@ def seed_pattern_from(args):
     """Broken-symmetry seed as ``(alpha, beta)``, or ``None`` when off."""
     if not args.seeded_reference:
         return None
-    alpha = parse_sites(args.seed_alpha, "--seed-alpha")
-    beta = parse_sites(args.seed_beta, "--seed-beta")
+    alpha = parse_sites(args.seed_alpha, "seed_alpha")
+    beta = parse_sites(args.seed_beta, "seed_beta")
     if not alpha and not beta:
-        raise SystemExit("--seeded-reference needs --seed-alpha/--seed-beta")
+        raise SystemExit(
+            "seeded_reference needs seed_alpha and/or seed_beta in input.json")
     return alpha, beta
 
 
@@ -70,7 +70,7 @@ def main():
     args = parse_args()
 
     if not args.log_file.strip():
-        raise SystemExit("--log-file must not be empty")
+        raise SystemExit("input.json: log_file must not be empty")
     log_path = os.path.normpath(args.log_file)
     log_directory = os.path.dirname(log_path)
     if log_directory:
@@ -93,6 +93,10 @@ def main():
                     recovery=args.recovery,
                     seed_pattern=seed_pattern_from(args),
                     hamiltonian=args.hamiltonian,
+                    pressure=args.pressure,
+                    one_body=args.one_body,
+                    dft_dir=args.dft_dir,
+                    parameter_file=args.parameter_file,
                     log_file=log_path,
                     sample_file=args.sample_file)
         except Exception as error:

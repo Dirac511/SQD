@@ -1,10 +1,10 @@
-"""Stage 2a: HF/CCSD reference for the two-body part of the model.
+"""阶段 2a：为哈密顿量两体部分求解 HF/CCSD 参考态。
 
-``solve_reference`` converges a mean field and the coupled-cluster amplitudes
-built from ``one_body_integrals``/``two_body_integrals``.  Every retry ladder
-lives inside that single call; when nothing converges it raises, so no HF or
-MP2 result can silently become the reference.  Turning the amplitudes into a
-LUCJ circuit is stage 2b, in ``sqd_lucj``.
+``solve_reference`` 会先收敛平均场（UHF / ROHF / seeded UHF），
+再用模型的单体/两体积分构造 CCSD 或 UCCSD 振幅。
+所有重试阶梯都集中在这个函数内部：只要没有任何设置收敛就抛异常，
+不会悄悄退回到 HF 或 MP2 结果作为参考态。
+把振幅转换为 LUCJ 电路属于阶段 2b（``sqd_lucj``）。
 """
 import itertools
 

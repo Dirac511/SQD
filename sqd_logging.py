@@ -1,4 +1,4 @@
-"""Console/log output: ``timestamp | elapsed | message`` on every line."""
+"""控制台/日志输出：每行格式为 ``时间戳 | 已运行时间 | 消息``。"""
 import time
 import unicodedata
 from datetime import datetime

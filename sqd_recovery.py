@@ -1,13 +1,12 @@
-"""Configuration recovery: turn sampled bitstrings into a determinant space.
+"""构型修复（configuration recovery）：把采样位串修回目标扇区。
 
-Following the self-consistent recovery of Robledo-Moreno et al.
-(arXiv:2405.05068), each bad shot is repaired probabilistically: the electrons
-missing from or excess in a spin move to or from the orbitals that disagree
-most with the current occupation estimate. The estimate is recomputed from the
-diagonalized subspace and the repair repeated.
+做法参考 Robledo-Moreno 等（arXiv:2405.05068）：
+给定当前 1-RDM 占据数估计 n_p，对每个落在目标扇区外的“坏样本”，
+把多出来/缺少的空穴按概率重新分配到与占据估计最不一致的轨道上；
+然后对角化修复后的子空间，用新本征矢更新 n_p，再重复下一轮。
 
-A determinant is an int bitmask: bit ``2i`` alpha orbital ``i``, bit ``2i+1``
-beta orbital ``i`` (see ``model.spin_orbital_bit``).
+位掩码约定：行列式是整数，第 ``2i`` 位是轨道 i 的 alpha 空穴，
+第 ``2i+1`` 位是 beta 空穴（见 ``model.spin_orbital_bit``）。
 """
 import numpy as np
 

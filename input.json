@@ -1,6 +1,10 @@
 {
   "log_file": "results/sqd_lucj.log",
   "hamiltonian": "Hamitonian.py",
+  "pressure": 0,
+  "one_body": "reduced_dft",
+  "dft_dir": "DFT_data",
+  "parameter_file": "parameters.txt",
   "holes": 5,
   "n_up": 3,
   "n_dn": 2,

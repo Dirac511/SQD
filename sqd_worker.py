@@ -1,25 +1,13 @@
-"""Sample one batch in its own process (started by sqd_pipeline).
+"""在独立进程中采样一个 batch（由 ``sqd_pipeline`` 启动）。
 
-The determinants go to an ``.npz`` file and the exit status tells the parent
-whether the batch succeeded; the projection happens in the parent. BLAS/OpenMP
-are pinned to ``--threads`` before numpy/Aer are imported, otherwise every
-process would run a full BLAS pool and oversubscribe the node.
+父进程把本 batch 的参数写入 JSON job 文件；子进程读出电路与采样设置，
+采样后把行列式写入 ``.npz`` 文件，退出码表示是否成功。
+投影与统计分析都在父进程完成。在导入 numpy/Aer 之前必须先按 job 中的
+``threads`` 设置 BLAS/OpenMP 线程数，否则每个进程都会开满线程导致节点超载。
 """
-import argparse
+import json
 import os
 import sys
-
-
-def parse_args(argv=None):
-    """Read the batch parameters written by :mod:`sqd_pipeline`."""
-    parser = argparse.ArgumentParser(description="Sample one SQD batch")
-    parser.add_argument("circuit", help="prepared circuit (.qpy)")
-    parser.add_argument("output", help="determinant file (.npz)")
-    parser.add_argument("--shots", type=int, required=True)
-    parser.add_argument("--seed", type=int, required=True)
-    parser.add_argument("--bond-dim", type=int, required=True)
-    parser.add_argument("--threads", type=int, default=0)
-    return parser.parse_args(argv)
 
 
 def pin_threads(threads):
@@ -28,30 +16,36 @@ def pin_threads(threads):
     The variables are read when numpy/Aer are first imported, so this must run
     before those imports.
     """
-    value = str(max(1, threads))
+    value = str(max(1, int(threads)))
     for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS",
                  "MKL_NUM_THREADS"):
         os.environ[name] = value
 
 
 def main(argv=None):
-    """Sample the batch and store the raw determinant masks."""
-    args = parse_args(argv)
-    pin_threads(args.threads)
+    """Sample the batch described by the job file and store determinant masks."""
+    args = list(sys.argv[1:] if argv is None else argv)
+    if len(args) != 1:
+        print("usage: sqd_worker.py JOB.json", file=sys.stderr)
+        return 2
+    with open(args[0], encoding="utf-8") as handle:
+        job = json.load(handle)
+    threads = int(job.get("threads", 0))
+    pin_threads(threads)
 
     import numpy as np
     from qiskit import qpy
 
     from sqd_sampling import sample_batch
 
-    with open(args.circuit, "rb") as handle:
+    with open(job["circuit"], "rb") as handle:
         circuit = qpy.load(handle)[0]
-    determinants = sample_batch(circuit, args.shots, args.seed,
-                                bond_dim=args.bond_dim, verbose=False,
-                                threads=args.threads)
+    determinants = sample_batch(circuit, int(job["shots"]), int(job["seed"]),
+                                bond_dim=int(job["bond_dim"]), verbose=False,
+                                threads=threads)
     # savez, not save: np.save would append ".npy" and write the file under a
     # different name than the parent expects to read back.
-    np.savez(args.output, determinants=determinants)
+    np.savez(job["output"], determinants=determinants)
     return 0
 
 

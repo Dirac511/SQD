@@ -1,19 +1,14 @@
-"""Exact sector-restricted statevector sampling of the LUCJ circuit.
+"""精确扇区态矢量采样（sampler="sector"）。
 
-The circuit conserves ``(N_up, N_dn)``, so its state lives entirely in one
-sector of dimension ``C(n_orb, N_up) * C(n_orb, N_dn)``.  ffsim applies the
-whole preparation (reference determinant -> UCJ -> orbital rotation) directly
-to a vector of that shape, so nothing is truncated and every determinant the
-sampler returns is drawn from the circuit distribution.
+LUCJ 电路保持 (N_up, N_dn) 不变，所以它的量子态完全落在该扇区里，
+维数为 C(n_orb, N_up) * C(n_orb, N_dn)。ffsim 可以直接把整个制备过程
+（参考行列式 -> LUCJ -> 轨道旋转）作用在这个扇区态矢量上，
+因此不存在任何截断，每个样本都严格来自电路分布。
 
-Contrast with :mod:`sqd_sampling`: the MPS path caps each bond at
-``bond_dim``, and once the cap binds the samples come from the truncated
-state.  This module has no such knob -- its cost is linear in the sector
-dimension, so the binding constraint is memory instead of entanglement
-(26.9 GiB at 24 orbitals / 10 holes, 270 GiB at 12 holes).
-
-ffsim's compiled kernels are typed for ``complex128``; a ``complex64`` vector
-is rejected, so single precision would need a hand-written Givens kernel.
+与 ``sqd_sampling`` 的 MPS 路径对比：MPS 路径把每个键维截断到 bond_dim，
+截断生效后的样本就不再是电路真实分布；本模块没有这个调节参数，
+代价是内存随扇区维数线性增长（24 轨道 / 10 空穴约 26.9 GiB）。
+ffsim 的编译内核只接受 complex128 态矢量。
 """
 import numpy as np
 from itertools import combinations

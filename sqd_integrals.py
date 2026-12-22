@@ -1,4 +1,4 @@
-"""Convert the hole-language operator terms into one-/two-body tensors."""
+"""把空穴语言的哈密顿量算符项转换成单体矩阵和两体积分张量（供 pyscf 使用）。"""
 import numpy as np
 
 

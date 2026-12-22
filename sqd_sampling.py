@@ -1,10 +1,13 @@
-"""Aer MPS sampling and Hamiltonian projection.
+"""哈密顿量投影、基态求解与 Aer MPS 采样。
 
-A determinant is an integer bitmask: bit ``2i`` is alpha orbital ``i`` and bit
-``2i + 1`` is beta orbital ``i``.  Sector handling lives in ``sqd_recovery``.
+本模块提供：
+* ``project_hamiltonian``：把哈密顿量投影到给定行列式集合上，得到稀疏矩阵；
+* ``lowest_eigenpair``：求投影矩阵的最低本征对（小矩阵稠密、大矩阵 ARPACK）；
+* ``prepare_circuit`` / ``sample_counts`` / ``sample_batch``：用 Aer MPS 采样。
+
+位掩码约定：行列式是整数，第 ``2p`` 位是轨道 p 的 alpha 空穴，
+第 ``2p+1`` 位是 beta 空穴（与 ``model.spin_orbital_bit`` 一致）。
 """
-import time
-
 import numpy as np
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import eigsh
@@ -55,7 +58,6 @@ def prepare_circuit(circuit, verbose=True):
     """Transpile to ``{u, cx}`` once and log the gate statistics."""
     from qiskit import transpile
 
-    start = time.time()
     # Do not transpile against the simulator object: its target has no
     # synthesis rule for the ffsim gates (and MPS reports a 63-qubit map).
     prepared = transpile(circuit, basis_gates=["u", "cx"],
@@ -63,7 +65,6 @@ def prepare_circuit(circuit, verbose=True):
     if verbose:
         _log_circuit("circuit", prepared)
         _log_gate_types(prepared)
-        log_value("transpile", f"{time.time() - start:.1f} s")
     return prepared
 
 
@@ -84,13 +85,11 @@ def sample_counts(circuit, shots, seed, bond_dim=64, verbose=True, threads=0):
         # Aer reads 0 as "auto" only when the key is omitted entirely.
         simulator_options["max_parallel_threads"] = threads
     simulator = AerSimulator(**simulator_options)
-    start = time.time()
     counts = simulator.run(circuit, shots=shots,
                            seed_simulator=seed).result().get_counts()
     if verbose:
         log_value("Aer MPS", f"chi <= {bond_dim}, "
                              f"{len(counts)} distinct bitstrings")
-        log_value("sampling time", f"{time.time() - start:.1f} s")
     return counts
 
 
