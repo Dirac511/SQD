@@ -1,0 +1,243 @@
+JW 变换后的哈密顿量（238 项，30 qubit，串按 qubit 0 → 29 从左到右排列）
+==================================================
+
+   #          coeff  Pauli string (q0..q29)  作用位置
+------------------------------------------------------------------------------------------------------------
+   1    +173.079048  IIIIIIIIIIIIIIIIIIIIIIIIIIIIII  常数项
+   2      -7.623333  IIIIIIIIIIIIIIIIIIIIZIIIIIIIII  Z: 20(Oup.py-↑)
+   3      -7.623333  IIIIIIIIIIIIIIIIIIIIIZIIIIIIII  Z: 21(Oup.py-↓)
+   4      -7.623333  IIIIIIIIIIIIIIIIIIIIIIZIIIIIII  Z: 22(Oup.py+↑)
+   5      -7.623333  IIIIIIIIIIIIIIIIIIIIIIIZIIIIII  Z: 23(Oup.py+↓)
+   6      -7.623333  IIIIIIIIIIIZIIIIIIIIIIIIIIIIII  Z: 11(Odn.px+↓)
+   7      -7.623333  IIIIIIIIIIIIIZIIIIIIIIIIIIIIII  Z: 13(Odn.py-↓)
+   8      -7.623333  IIIIIIIIIIIIZIIIIIIIIIIIIIIIII  Z: 12(Odn.py-↑)
+   9      -7.623333  IIIIIIIIIIZIIIIIIIIIIIIIIIIIII  Z: 10(Odn.px+↑)
+  10      -7.623333  IIIIIIIIZIIIIIIIIIIIIIIIIIIIII  Z: 8(Odn.px-↑)
+  11      -7.623333  IIIIIIIIIZIIIIIIIIIIIIIIIIIIII  Z: 9(Odn.px-↓)
+  12      -7.623333  IIIIIIIIIIIIIIZIIIIIIIIIIIIIII  Z: 14(Odn.py+↑)
+  13      -7.623333  IIIIIIIIIIIIIIIZIIIIIIIIIIIIII  Z: 15(Odn.py+↓)
+  14      -7.623333  IIIIIIIIIIIIIIIIIIZIIIIIIIIIII  Z: 18(Oup.px+↑)
+  15      -7.623333  IIIIIIIIIIIIIIIIZIIIIIIIIIIIII  Z: 16(Oup.px-↑)
+  16      -7.623333  IIIIIIIIIIIIIIIIIZIIIIIIIIIIII  Z: 17(Oup.px-↓)
+  17      -7.623333  IIIIIIIIIIIIIIIIIIIZIIIIIIIIII  Z: 19(Oup.px+↓)
+  18      -7.391249  IIIIIIIIIIIIIIIIIIIIIIIIZIIIII  Z: 24(Oap.pz↑)
+  19      -7.391249  IIIIIIIIIIIIIIIIIIIIIIIIIZIIII  Z: 25(Oap.pz↓)
+  20      -7.027850  IIIIIIIIIIIIIIIIIIIIIIIIIIZIII  Z: 26(Oout_dn.pz↑)
+  21      -7.027850  IIIIIIIIIIIIIIIIIIIIIIIIIIIZII  Z: 27(Oout_dn.pz↓)
+  22      -7.027850  IIIIIIIIIIIIIIIIIIIIIIIIIIIIZI  Z: 28(Oout_up.pz↑)
+  23      -7.027850  IIIIIIIIIIIIIIIIIIIIIIIIIIIIIZ  Z: 29(Oout_up.pz↓)
+  24      -4.802954  IIIZIIIIIIIIIIIIIIIIIIIIIIIIII  Z: 3(Ni0.dz2↓)
+  25      -4.802954  IIZIIIIIIIIIIIIIIIIIIIIIIIIIII  Z: 2(Ni0.dz2↑)
+  26      -4.802954  IIIIIIIZIIIIIIIIIIIIIIIIIIIIII  Z: 7(Ni1.dz2↓)
+  27      -4.802954  IIIIIIZIIIIIIIIIIIIIIIIIIIIIII  Z: 6(Ni1.dz2↑)
+  28      -4.780000  IZIIIIIIIIIIIIIIIIIIIIIIIIIIII  Z: 1(Ni0.dx2↓)
+  29      -4.780000  ZIIIIIIIIIIIIIIIIIIIIIIIIIIIII  Z: 0(Ni0.dx2↑)
+  30      -4.780000  IIIIIZIIIIIIIIIIIIIIIIIIIIIIII  Z: 5(Ni1.dx2↓)
+  31      -4.780000  IIIIZIIIIIIIIIIIIIIIIIIIIIIIII  Z: 4(Ni1.dx2↑)
+  32      +2.085000  ZZIIIIIIIIIIIIIIIIIIIIIIIIIIII  Z链: 0(Ni0.dx2↑)→1(Ni0.dx2↓) 共2个
+  33      +2.085000  IIZZIIIIIIIIIIIIIIIIIIIIIIIIII  Z链: 2(Ni0.dz2↑)→3(Ni0.dz2↓) 共2个
+  34      +2.085000  IIIIZZIIIIIIIIIIIIIIIIIIIIIIII  Z链: 4(Ni1.dx2↑)→5(Ni1.dx2↓) 共2个
+  35      +2.085000  IIIIIIZZIIIIIIIIIIIIIIIIIIIIII  Z链: 6(Ni1.dz2↑)→7(Ni1.dz2↓) 共2个
+  36      +1.495000  ZIIZIIIIIIIIIIIIIIIIIIIIIIIIII  Z链: 0(Ni0.dx2↑)→3(Ni0.dz2↓) 共2个
+  37      +1.495000  IIIIZIIZIIIIIIIIIIIIIIIIIIIIII  Z链: 4(Ni1.dx2↑)→7(Ni1.dz2↓) 共2个
+  38      +1.495000  IIIIIZZIIIIIIIIIIIIIIIIIIIIIII  Z链: 5(Ni1.dx2↓)→6(Ni1.dz2↑) 共2个
+  39      +1.495000  IZZIIIIIIIIIIIIIIIIIIIIIIIIIII  Z链: 1(Ni0.dx2↓)→2(Ni0.dz2↑) 共2个
+  40      +1.200000  ZIZIIIIIIIIIIIIIIIIIIIIIIIIIII  Z链: 0(Ni0.dx2↑)→2(Ni0.dz2↑) 共2个
+  41      +1.200000  IIIIZIZIIIIIIIIIIIIIIIIIIIIIII  Z链: 4(Ni1.dx2↑)→6(Ni1.dz2↑) 共2个
+  42      +1.200000  IIIIIZIZIIIIIIIIIIIIIIIIIIIIII  Z链: 5(Ni1.dx2↓)→7(Ni1.dz2↓) 共2个
+  43      +1.200000  IZIZIIIIIIIIIIIIIIIIIIIIIIIIII  Z链: 1(Ni0.dx2↓)→3(Ni0.dz2↓) 共2个
+  44      +1.000000  IIIIIIIIIIIIZZIIIIIIIIIIIIIIII  Z链: 12(Odn.py-↑)→13(Odn.py-↓) 共2个
+  45      +1.000000  IIIIIIIIIIIIIIIIZZIIIIIIIIIIII  Z链: 16(Oup.px-↑)→17(Oup.px-↓) 共2个
+  46      +1.000000  IIIIIIIIZZIIIIIIIIIIIIIIIIIIII  Z链: 8(Odn.px-↑)→9(Odn.px-↓) 共2个
+  47      +1.000000  IIIIIIIIIIZZIIIIIIIIIIIIIIIIII  Z链: 10(Odn.px+↑)→11(Odn.px+↓) 共2个
+  48      +1.000000  IIIIIIIIIIIIIIZZIIIIIIIIIIIIII  Z链: 14(Odn.py+↑)→15(Odn.py+↓) 共2个
+  49      +1.000000  IIIIIIIIIIIIIIIIIIIIIIIIIIZZII  Z链: 26(Oout_dn.pz↑)→27(Oout_dn.pz↓) 共2个
+  50      +1.000000  IIIIIIIIIIIIIIIIIIZZIIIIIIIIII  Z链: 18(Oup.px+↑)→19(Oup.px+↓) 共2个
+  51      +1.000000  IIIIIIIIIIIIIIIIIIIIIIZZIIIIII  Z链: 22(Oup.py+↑)→23(Oup.py+↓) 共2个
+  52      +1.000000  IIIIIIIIIIIIIIIIIIIIIIIIIIIIZZ  Z链: 28(Oout_up.pz↑)→29(Oout_up.pz↓) 共2个
+  53      +1.000000  IIIIIIIIIIIIIIIIIIIIZZIIIIIIII  Z链: 20(Oup.py-↑)→21(Oup.py-↓) 共2个
+  54      +1.000000  IIIIIIIIIIIIIIIIIIIIIIIIZZIIII  Z链: 24(Oap.pz↑)→25(Oap.pz↓) 共2个
+  55      -0.740545  IIIIIIXZZZZZZZZZZZZZZZZZXIIIII  X/Y: 6(Ni1.dz2↑), 24(Oap.pz↑)    Z链: 7(Ni1.dz2↓)→23(Oup.py+↓) 共17个
+  56      -0.740545  IIIIIIIXZZZZZZZZZZZZZZZZZXIIII  X/Y: 7(Ni1.dz2↓), 25(Oap.pz↓)    Z链: 8(Odn.px-↑)→24(Oap.pz↑) 共17个
+  57      -0.740545  IIIIIIIYZZZZZZZZZZZZZZZZZYIIII  X/Y: 7(Ni1.dz2↓), 25(Oap.pz↓)    Z链: 8(Odn.px-↑)→24(Oap.pz↑) 共17个
+  58      +0.740545  IIIXZZZZZZZZZZZZZZZZZZZZZXIIII  X/Y: 3(Ni0.dz2↓), 25(Oap.pz↓)    Z链: 4(Ni1.dx2↑)→24(Oap.pz↑) 共21个
+  59      +0.740545  IIYZZZZZZZZZZZZZZZZZZZZZYIIIII  X/Y: 2(Ni0.dz2↑), 24(Oap.pz↑)    Z链: 3(Ni0.dz2↓)→23(Oup.py+↓) 共21个
+  60      -0.740545  IIIIIIYZZZZZZZZZZZZZZZZZYIIIII  X/Y: 6(Ni1.dz2↑), 24(Oap.pz↑)    Z链: 7(Ni1.dz2↓)→23(Oup.py+↓) 共17个
+  61      +0.740545  IIIYZZZZZZZZZZZZZZZZZZZZZYIIII  X/Y: 3(Ni0.dz2↓), 25(Oap.pz↓)    Z链: 4(Ni1.dx2↑)→24(Oap.pz↑) 共21个
+  62      +0.740545  IIXZZZZZZZZZZZZZZZZZZZZZXIIIII  X/Y: 2(Ni0.dz2↑), 24(Oap.pz↑)    Z链: 3(Ni0.dz2↓)→23(Oup.py+↓) 共21个
+  63      +0.691879  YZZZZZZZYIIIIIIIIIIIIIIIIIIIII  X/Y: 0(Ni0.dx2↑), 8(Odn.px-↑)    Z链: 1(Ni0.dx2↓)→7(Ni1.dz2↓) 共7个
+  64      +0.691879  XZZZZZZZXIIIIIIIIIIIIIIIIIIIII  X/Y: 0(Ni0.dx2↑), 8(Odn.px-↑)    Z链: 1(Ni0.dx2↓)→7(Ni1.dz2↓) 共7个
+  65      -0.691879  IIIIXZZZZZZZZZZZZZZZXIIIIIIIII  X/Y: 4(Ni1.dx2↑), 20(Oup.py-↑)    Z链: 5(Ni1.dx2↓)→19(Oup.px+↓) 共15个
+  66      -0.691879  IIIIYZZZZZZZZZZZZZYIIIIIIIIIII  X/Y: 4(Ni1.dx2↑), 18(Oup.px+↑)    Z链: 5(Ni1.dx2↓)→17(Oup.px-↓) 共13个
+  67      -0.691879  IIIIIXZZZZZZZZZZZZZXIIIIIIIIII  X/Y: 5(Ni1.dx2↓), 19(Oup.px+↓)    Z链: 6(Ni1.dz2↑)→18(Oup.px+↑) 共13个
+  68      -0.691879  IIIIIYZZZZZZZZZZZZZYIIIIIIIIII  X/Y: 5(Ni1.dx2↓), 19(Oup.px+↓)    Z链: 6(Ni1.dz2↑)→18(Oup.px+↑) 共13个
+  69      +0.691879  IIIIIYZZZZZZZZZZZYIIIIIIIIIIII  X/Y: 5(Ni1.dx2↓), 17(Oup.px-↓)    Z链: 6(Ni1.dz2↑)→16(Oup.px-↑) 共11个
+  70      +0.691879  IIIIIXZZZZZZZZZZZXIIIIIIIIIIII  X/Y: 5(Ni1.dx2↓), 17(Oup.px-↓)    Z链: 6(Ni1.dz2↑)→16(Oup.px-↑) 共11个
+  71      +0.691879  IIIIYZZZZZZZZZZZYIIIIIIIIIIIII  X/Y: 4(Ni1.dx2↑), 16(Oup.px-↑)    Z链: 5(Ni1.dx2↓)→15(Odn.py+↓) 共11个
+  72      +0.691879  IIIIXZZZZZZZZZZZXIIIIIIIIIIIII  X/Y: 4(Ni1.dx2↑), 16(Oup.px-↑)    Z链: 5(Ni1.dx2↓)→15(Odn.py+↓) 共11个
+  73      -0.691879  IIIIXZZZZZZZZZZZZZXIIIIIIIIIII  X/Y: 4(Ni1.dx2↑), 18(Oup.px+↑)    Z链: 5(Ni1.dx2↓)→17(Oup.px-↓) 共13个
+  74      +0.691879  YZZZZZZZZZZZZZYIIIIIIIIIIIIIII  X/Y: 0(Ni0.dx2↑), 14(Odn.py+↑)    Z链: 1(Ni0.dx2↓)→13(Odn.py-↓) 共13个
+  75      +0.691879  IXZZZZZZZZZZZZZXIIIIIIIIIIIIII  X/Y: 1(Ni0.dx2↓), 15(Odn.py+↓)    Z链: 2(Ni0.dz2↑)→14(Odn.py+↑) 共13个
+  76      +0.691879  IXZZZZZZZXIIIIIIIIIIIIIIIIIIII  X/Y: 1(Ni0.dx2↓), 9(Odn.px-↓)    Z链: 2(Ni0.dz2↑)→8(Odn.px-↑) 共7个
+  77      +0.691879  IYZZZZZZZYIIIIIIIIIIIIIIIIIIII  X/Y: 1(Ni0.dx2↓), 9(Odn.px-↓)    Z链: 2(Ni0.dz2↑)→8(Odn.px-↑) 共7个
+  78      -0.691879  IXZZZZZZZZZXIIIIIIIIIIIIIIIIII  X/Y: 1(Ni0.dx2↓), 11(Odn.px+↓)    Z链: 2(Ni0.dz2↑)→10(Odn.px+↑) 共9个
+  79      -0.691879  YZZZZZZZZZYIIIIIIIIIIIIIIIIIII  X/Y: 0(Ni0.dx2↑), 10(Odn.px+↑)    Z链: 1(Ni0.dx2↓)→9(Odn.px-↓) 共9个
+  80      -0.691879  XZZZZZZZZZXIIIIIIIIIIIIIIIIIII  X/Y: 0(Ni0.dx2↑), 10(Odn.px+↑)    Z链: 1(Ni0.dx2↓)→9(Odn.px-↓) 共9个
+  81      +0.691879  XZZZZZZZZZZZZZXIIIIIIIIIIIIIII  X/Y: 0(Ni0.dx2↑), 14(Odn.py+↑)    Z链: 1(Ni0.dx2↓)→13(Odn.py-↓) 共13个
+  82      -0.691879  IIIIYZZZZZZZZZZZZZZZYIIIIIIIII  X/Y: 4(Ni1.dx2↑), 20(Oup.py-↑)    Z链: 5(Ni1.dx2↓)→19(Oup.px+↓) 共15个
+  83      -0.691879  IIIIIXZZZZZZZZZZZZZZZXIIIIIIII  X/Y: 5(Ni1.dx2↓), 21(Oup.py-↓)    Z链: 6(Ni1.dz2↑)→20(Oup.py-↑) 共15个
+  84      -0.691879  IIIIIYZZZZZZZZZZZZZZZYIIIIIIII  X/Y: 5(Ni1.dx2↓), 21(Oup.py-↓)    Z链: 6(Ni1.dz2↑)→20(Oup.py-↑) 共15个
+  85      +0.691879  IIIIIYZZZZZZZZZZZZZZZZZYIIIIII  X/Y: 5(Ni1.dx2↓), 23(Oup.py+↓)    Z链: 6(Ni1.dz2↑)→22(Oup.py+↑) 共17个
+  86      +0.691879  IIIIIXZZZZZZZZZZZZZZZZZXIIIIII  X/Y: 5(Ni1.dx2↓), 23(Oup.py+↓)    Z链: 6(Ni1.dz2↑)→22(Oup.py+↑) 共17个
+  87      +0.691879  IIIIYZZZZZZZZZZZZZZZZZYIIIIIII  X/Y: 4(Ni1.dx2↑), 22(Oup.py+↑)    Z链: 5(Ni1.dx2↓)→21(Oup.py-↓) 共17个
+  88      +0.691879  IIIIXZZZZZZZZZZZZZZZZZXIIIIIII  X/Y: 4(Ni1.dx2↑), 22(Oup.py+↑)    Z链: 5(Ni1.dx2↓)→21(Oup.py-↓) 共17个
+  89      -0.691879  IYZZZZZZZZZYIIIIIIIIIIIIIIIIII  X/Y: 1(Ni0.dx2↓), 11(Odn.px+↓)    Z链: 2(Ni0.dz2↑)→10(Odn.px+↑) 共9个
+  90      -0.691879  IXZZZZZZZZZZZXIIIIIIIIIIIIIIII  X/Y: 1(Ni0.dx2↓), 13(Odn.py-↓)    Z链: 2(Ni0.dz2↑)→12(Odn.py-↑) 共11个
+  91      -0.691879  YZZZZZZZZZZZYIIIIIIIIIIIIIIIII  X/Y: 0(Ni0.dx2↑), 12(Odn.py-↑)    Z链: 1(Ni0.dx2↓)→11(Odn.px+↓) 共11个
+  92      +0.691879  IYZZZZZZZZZZZZZYIIIIIIIIIIIIII  X/Y: 1(Ni0.dx2↓), 15(Odn.py+↓)    Z链: 2(Ni0.dz2↑)→14(Odn.py+↑) 共13个
+  93      -0.691879  IYZZZZZZZZZZZYIIIIIIIIIIIIIIII  X/Y: 1(Ni0.dx2↓), 13(Odn.py-↓)    Z链: 2(Ni0.dz2↑)→12(Odn.py-↑) 共11个
+  94      -0.691879  XZZZZZZZZZZZXIIIIIIIIIIIIIIIII  X/Y: 0(Ni0.dx2↑), 12(Odn.py-↑)    Z链: 1(Ni0.dx2↓)→11(Odn.px+↓) 共11个
+  95      -0.592065  IIIIIIXZZZZZZZZZZZZZZZZZZZZZXI  X/Y: 6(Ni1.dz2↑), 28(Oout_up.pz↑)    Z链: 7(Ni1.dz2↓)→27(Oout_dn.pz↓) 共21个
+  96      -0.592065  IIIIIIIXZZZZZZZZZZZZZZZZZZZZZX  X/Y: 7(Ni1.dz2↓), 29(Oout_up.pz↓)    Z链: 8(Odn.px-↑)→28(Oout_up.pz↑) 共21个
+  97      -0.592065  IIIIIIIYZZZZZZZZZZZZZZZZZZZZZY  X/Y: 7(Ni1.dz2↓), 29(Oout_up.pz↓)    Z链: 8(Odn.px-↑)→28(Oout_up.pz↑) 共21个
+  98      +0.592065  IIYZZZZZZZZZZZZZZZZZZZZZZZYIII  X/Y: 2(Ni0.dz2↑), 26(Oout_dn.pz↑)    Z链: 3(Ni0.dz2↓)→25(Oap.pz↓) 共23个
+  99      +0.592065  IIXZZZZZZZZZZZZZZZZZZZZZZZXIII  X/Y: 2(Ni0.dz2↑), 26(Oout_dn.pz↑)    Z链: 3(Ni0.dz2↓)→25(Oap.pz↓) 共23个
+ 100      -0.592065  IIIIIIYZZZZZZZZZZZZZZZZZZZZZYI  X/Y: 6(Ni1.dz2↑), 28(Oout_up.pz↑)    Z链: 7(Ni1.dz2↓)→27(Oout_dn.pz↓) 共21个
+ 101      +0.592065  IIIXZZZZZZZZZZZZZZZZZZZZZZZXII  X/Y: 3(Ni0.dz2↓), 27(Oout_dn.pz↓)    Z链: 4(Ni1.dx2↑)→26(Oout_dn.pz↑) 共23个
+ 102      +0.592065  IIIYZZZZZZZZZZZZZZZZZZZZZZZYII  X/Y: 3(Ni0.dz2↓), 27(Oout_dn.pz↓)    Z链: 4(Ni1.dx2↑)→26(Oout_dn.pz↑) 共23个
+ 103      +0.331273  IIIIIIXZZZZZZZZZZZZZZZXIIIIIII  X/Y: 6(Ni1.dz2↑), 22(Oup.py+↑)    Z链: 7(Ni1.dz2↓)→21(Oup.py-↓) 共15个
+ 104      +0.331273  IIIIIIYZZZZZZZZZZZZZZZYIIIIIII  X/Y: 6(Ni1.dz2↑), 22(Oup.py+↑)    Z链: 7(Ni1.dz2↓)→21(Oup.py-↓) 共15个
+ 105      -0.331273  IIIIIIIXZZZZZZZZZXIIIIIIIIIIII  X/Y: 7(Ni1.dz2↓), 17(Oup.px-↓)    Z链: 8(Odn.px-↑)→16(Oup.px-↑) 共9个
+ 106      -0.331273  IIIIIIYZZZZZZZZZYIIIIIIIIIIIII  X/Y: 6(Ni1.dz2↑), 16(Oup.px-↑)    Z链: 7(Ni1.dz2↓)→15(Odn.py+↓) 共9个
+ 107      -0.331273  IIIIIIXZZZZZZZZZXIIIIIIIIIIIII  X/Y: 6(Ni1.dz2↑), 16(Oup.px-↑)    Z链: 7(Ni1.dz2↓)→15(Odn.py+↓) 共9个
+ 108      -0.331273  IIIIIIIYZZZZZZZZZZZZZYIIIIIIII  X/Y: 7(Ni1.dz2↓), 21(Oup.py-↓)    Z链: 8(Odn.px-↑)→20(Oup.py-↑) 共13个
+ 109      +0.331273  IIIIIIIYZZZZZZZZZZZYIIIIIIIIII  X/Y: 7(Ni1.dz2↓), 19(Oup.px+↓)    Z链: 8(Odn.px-↑)→18(Oup.px+↑) 共11个
+ 110      -0.331273  IIIIIIXZZZZZZZZZZZZZXIIIIIIIII  X/Y: 6(Ni1.dz2↑), 20(Oup.py-↑)    Z链: 7(Ni1.dz2↓)→19(Oup.px+↓) 共13个
+ 111      -0.331273  IIIIIIYZZZZZZZZZZZZZYIIIIIIIII  X/Y: 6(Ni1.dz2↑), 20(Oup.py-↑)    Z链: 7(Ni1.dz2↓)→19(Oup.px+↓) 共13个
+ 112      -0.331273  IIIIIIIXZZZZZZZZZZZZZXIIIIIIII  X/Y: 7(Ni1.dz2↓), 21(Oup.py-↓)    Z链: 8(Odn.px-↑)→20(Oup.py-↑) 共13个
+ 113      +0.331273  IIIIIIIXZZZZZZZZZZZZZZZXIIIIII  X/Y: 7(Ni1.dz2↓), 23(Oup.py+↓)    Z链: 8(Odn.px-↑)→22(Oup.py+↑) 共15个
+ 114      +0.331273  IIIXZZZZZZZZZZZXIIIIIIIIIIIIII  X/Y: 3(Ni0.dz2↓), 15(Odn.py+↓)    Z链: 4(Ni1.dx2↑)→14(Odn.py+↑) 共11个
+ 115      +0.331273  IIXZZZZZZZZZZZXIIIIIIIIIIIIIII  X/Y: 2(Ni0.dz2↑), 14(Odn.py+↑)    Z链: 3(Ni0.dz2↓)→13(Odn.py-↓) 共11个
+ 116      +0.331273  IIYZZZZZZZZZZZYIIIIIIIIIIIIIII  X/Y: 2(Ni0.dz2↑), 14(Odn.py+↑)    Z链: 3(Ni0.dz2↓)→13(Odn.py-↓) 共11个
+ 117      +0.331273  IIIYZZZZZZZYIIIIIIIIIIIIIIIIII  X/Y: 3(Ni0.dz2↓), 11(Odn.px+↓)    Z链: 4(Ni1.dx2↑)→10(Odn.px+↑) 共7个
+ 118      -0.331273  IIXZZZZZZZZZXIIIIIIIIIIIIIIIII  X/Y: 2(Ni0.dz2↑), 12(Odn.py-↑)    Z链: 3(Ni0.dz2↓)→11(Odn.px+↓) 共9个
+ 119      -0.331273  IIYZZZZZZZZZYIIIIIIIIIIIIIIIII  X/Y: 2(Ni0.dz2↑), 12(Odn.py-↑)    Z链: 3(Ni0.dz2↓)→11(Odn.px+↓) 共9个
+ 120      -0.331273  IIIYZZZZZZZZZYIIIIIIIIIIIIIIII  X/Y: 3(Ni0.dz2↓), 13(Odn.py-↓)    Z链: 4(Ni1.dx2↑)→12(Odn.py-↑) 共9个
+ 121      -0.331273  IIIYZZZZZYIIIIIIIIIIIIIIIIIIII  X/Y: 3(Ni0.dz2↓), 9(Odn.px-↓)    Z链: 4(Ni1.dx2↑)→8(Odn.px-↑) 共5个
+ 122      -0.331273  IIIXZZZZZXIIIIIIIIIIIIIIIIIIII  X/Y: 3(Ni0.dz2↓), 9(Odn.px-↓)    Z链: 4(Ni1.dx2↑)→8(Odn.px-↑) 共5个
+ 123      -0.331273  IIXZZZZZXIIIIIIIIIIIIIIIIIIIII  X/Y: 2(Ni0.dz2↑), 8(Odn.px-↑)    Z链: 3(Ni0.dz2↓)→7(Ni1.dz2↓) 共5个
+ 124      -0.331273  IIYZZZZZYIIIIIIIIIIIIIIIIIIIII  X/Y: 2(Ni0.dz2↑), 8(Odn.px-↑)    Z链: 3(Ni0.dz2↓)→7(Ni1.dz2↓) 共5个
+ 125      +0.331273  IIYZZZZZZZYIIIIIIIIIIIIIIIIIII  X/Y: 2(Ni0.dz2↑), 10(Odn.px+↑)    Z链: 3(Ni0.dz2↓)→9(Odn.px-↓) 共7个
+ 126      +0.331273  IIXZZZZZZZXIIIIIIIIIIIIIIIIIII  X/Y: 2(Ni0.dz2↑), 10(Odn.px+↑)    Z链: 3(Ni0.dz2↓)→9(Odn.px-↓) 共7个
+ 127      +0.331273  IIIXZZZZZZZXIIIIIIIIIIIIIIIIII  X/Y: 3(Ni0.dz2↓), 11(Odn.px+↓)    Z链: 4(Ni1.dx2↑)→10(Odn.px+↑) 共7个
+ 128      -0.331273  IIIXZZZZZZZZZXIIIIIIIIIIIIIIII  X/Y: 3(Ni0.dz2↓), 13(Odn.py-↓)    Z链: 4(Ni1.dx2↑)→12(Odn.py-↑) 共9个
+ 129      +0.331273  IIIIIIIXZZZZZZZZZZZXIIIIIIIIII  X/Y: 7(Ni1.dz2↓), 19(Oup.px+↓)    Z链: 8(Odn.px-↑)→18(Oup.px+↑) 共11个
+ 130      +0.331273  IIIIIIYZZZZZZZZZZZYIIIIIIIIIII  X/Y: 6(Ni1.dz2↑), 18(Oup.px+↑)    Z链: 7(Ni1.dz2↓)→17(Oup.px-↓) 共11个
+ 131      +0.331273  IIIIIIXZZZZZZZZZZZXIIIIIIIIIII  X/Y: 6(Ni1.dz2↑), 18(Oup.px+↑)    Z链: 7(Ni1.dz2↓)→17(Oup.px-↓) 共11个
+ 132      -0.331273  IIIIIIIYZZZZZZZZZYIIIIIIIIIIII  X/Y: 7(Ni1.dz2↓), 17(Oup.px-↓)    Z链: 8(Odn.px-↑)→16(Oup.px-↑) 共9个
+ 133      +0.331273  IIIYZZZZZZZZZZZYIIIIIIIIIIIIII  X/Y: 3(Ni0.dz2↓), 15(Odn.py+↓)    Z链: 4(Ni1.dx2↑)→14(Odn.py+↑) 共11个
+ 134      +0.331273  IIIIIIIYZZZZZZZZZZZZZZZYIIIIII  X/Y: 7(Ni1.dz2↓), 23(Oup.py+↓)    Z链: 8(Odn.px-↑)→22(Oup.py+↑) 共15个
+ 135      -0.295000  YYXXIIIIIIIIIIIIIIIIIIIIIIIIII  X/Y: 0(Ni0.dx2↑), 1(Ni0.dx2↓), 2(Ni0.dz2↑), 3(Ni0.dz2↓)
+ 136      +0.295000  YXXYIIIIIIIIIIIIIIIIIIIIIIIIII  X/Y: 0(Ni0.dx2↑), 1(Ni0.dx2↓), 2(Ni0.dz2↑), 3(Ni0.dz2↓)
+ 137      +0.295000  IIIIYXXYIIIIIIIIIIIIIIIIIIIIII  X/Y: 4(Ni1.dx2↑), 5(Ni1.dx2↓), 6(Ni1.dz2↑), 7(Ni1.dz2↓)
+ 138      -0.295000  IIIIYYXXIIIIIIIIIIIIIIIIIIIIII  X/Y: 4(Ni1.dx2↑), 5(Ni1.dx2↓), 6(Ni1.dz2↑), 7(Ni1.dz2↓)
+ 139      -0.295000  IIIIXXYYIIIIIIIIIIIIIIIIIIIIII  X/Y: 4(Ni1.dx2↑), 5(Ni1.dx2↓), 6(Ni1.dz2↑), 7(Ni1.dz2↓)
+ 140      +0.295000  IIIIXYYXIIIIIIIIIIIIIIIIIIIIII  X/Y: 4(Ni1.dx2↑), 5(Ni1.dx2↓), 6(Ni1.dz2↑), 7(Ni1.dz2↓)
+ 141      -0.295000  XXYYIIIIIIIIIIIIIIIIIIIIIIIIII  X/Y: 0(Ni0.dx2↑), 1(Ni0.dx2↓), 2(Ni0.dz2↑), 3(Ni0.dz2↓)
+ 142      +0.295000  XYYXIIIIIIIIIIIIIIIIIIIIIIIIII  X/Y: 0(Ni0.dx2↑), 1(Ni0.dx2↓), 2(Ni0.dz2↑), 3(Ni0.dz2↓)
+ 143      +0.268708  IIIIIIIIXZZZXIIIIIIIIIIIIIIIII  X/Y: 8(Odn.px-↑), 12(Odn.py-↑)    Z链: 9(Odn.px-↓)→11(Odn.px+↓) 共3个
+ 144      +0.268708  IIIIIIIIYZZZYIIIIIIIIIIIIIIIII  X/Y: 8(Odn.px-↑), 12(Odn.py-↑)    Z链: 9(Odn.px-↓)→11(Odn.px+↓) 共3个
+ 145      +0.268708  IIIIIIIIIIIXZZZXIIIIIIIIIIIIII  X/Y: 11(Odn.px+↓), 15(Odn.py+↓)    Z链: 12(Odn.py-↑)→14(Odn.py+↑) 共3个
+ 146      +0.268708  IIIIIIIIIIYZZZYIIIIIIIIIIIIIII  X/Y: 10(Odn.px+↑), 14(Odn.py+↑)    Z链: 11(Odn.px+↓)→13(Odn.py-↓) 共3个
+ 147      +0.268708  IIIIIIIIIIXZZZXIIIIIIIIIIIIIII  X/Y: 10(Odn.px+↑), 14(Odn.py+↑)    Z链: 11(Odn.px+↓)→13(Odn.py-↓) 共3个
+ 148      -0.268708  IIIIIIIIIIIYZYIIIIIIIIIIIIIIII  X/Y: 11(Odn.px+↓), 13(Odn.py-↓)    Z: 12(Odn.py-↑)
+ 149      -0.268708  IIIIIIIIIIIXZXIIIIIIIIIIIIIIII  X/Y: 11(Odn.px+↓), 13(Odn.py-↓)    Z: 12(Odn.py-↑)
+ 150      -0.268708  IIIIIIIIIIYZYIIIIIIIIIIIIIIIII  X/Y: 10(Odn.px+↑), 12(Odn.py-↑)    Z: 11(Odn.px+↓)
+ 151      -0.268708  IIIIIIIIIIXZXIIIIIIIIIIIIIIIII  X/Y: 10(Odn.px+↑), 12(Odn.py-↑)    Z: 11(Odn.px+↓)
+ 152      -0.268708  IIIIIIIIIYZZZZZYIIIIIIIIIIIIII  X/Y: 9(Odn.px-↓), 15(Odn.py+↓)    Z链: 10(Odn.px+↑)→14(Odn.py+↑) 共5个
+ 153      -0.268708  IIIIIIIIIXZZZZZXIIIIIIIIIIIIII  X/Y: 9(Odn.px-↓), 15(Odn.py+↓)    Z链: 10(Odn.px+↑)→14(Odn.py+↑) 共5个
+ 154      -0.268708  IIIIIIIIYZZZZZYIIIIIIIIIIIIIII  X/Y: 8(Odn.px-↑), 14(Odn.py+↑)    Z链: 9(Odn.px-↓)→13(Odn.py-↓) 共5个
+ 155      -0.268708  IIIIIIIIXZZZZZXIIIIIIIIIIIIIII  X/Y: 8(Odn.px-↑), 14(Odn.py+↑)    Z链: 9(Odn.px-↓)→13(Odn.py-↓) 共5个
+ 156      +0.268708  IIIIIIIIIYZZZYIIIIIIIIIIIIIIII  X/Y: 9(Odn.px-↓), 13(Odn.py-↓)    Z链: 10(Odn.px+↑)→12(Odn.py-↑) 共3个
+ 157      +0.268708  IIIIIIIIIXZZZXIIIIIIIIIIIIIIII  X/Y: 9(Odn.px-↓), 13(Odn.py-↓)    Z链: 10(Odn.px+↑)→12(Odn.py-↑) 共3个
+ 158      +0.268708  IIIIIIIIIIIIIIIIYZZZYIIIIIIIII  X/Y: 16(Oup.px-↑), 20(Oup.py-↑)    Z链: 17(Oup.px-↓)→19(Oup.px+↓) 共3个
+ 159      +0.268708  IIIIIIIIIIIIIIIIXZZZXIIIIIIIII  X/Y: 16(Oup.px-↑), 20(Oup.py-↑)    Z链: 17(Oup.px-↓)→19(Oup.px+↓) 共3个
+ 160      +0.268708  IIIIIIIIIIIYZZZYIIIIIIIIIIIIII  X/Y: 11(Odn.px+↓), 15(Odn.py+↓)    Z链: 12(Odn.py-↑)→14(Odn.py+↑) 共3个
+ 161      +0.268708  IIIIIIIIIIIIIIIIIIIXZZZXIIIIII  X/Y: 19(Oup.px+↓), 23(Oup.py+↓)    Z链: 20(Oup.py-↑)→22(Oup.py+↑) 共3个
+ 162      +0.268708  IIIIIIIIIIIIIIIIIIYZZZYIIIIIII  X/Y: 18(Oup.px+↑), 22(Oup.py+↑)    Z链: 19(Oup.px+↓)→21(Oup.py-↓) 共3个
+ 163      +0.268708  IIIIIIIIIIIIIIIIIIXZZZXIIIIIII  X/Y: 18(Oup.px+↑), 22(Oup.py+↑)    Z链: 19(Oup.px+↓)→21(Oup.py-↓) 共3个
+ 164      -0.268708  IIIIIIIIIIIIIIIIIIIYZYIIIIIIII  X/Y: 19(Oup.px+↓), 21(Oup.py-↓)    Z: 20(Oup.py-↑)
+ 165      -0.268708  IIIIIIIIIIIIIIIIIIIXZXIIIIIIII  X/Y: 19(Oup.px+↓), 21(Oup.py-↓)    Z: 20(Oup.py-↑)
+ 166      -0.268708  IIIIIIIIIIIIIIIIIIYZYIIIIIIIII  X/Y: 18(Oup.px+↑), 20(Oup.py-↑)    Z: 19(Oup.px+↓)
+ 167      -0.268708  IIIIIIIIIIIIIIIIIIXZXIIIIIIIII  X/Y: 18(Oup.px+↑), 20(Oup.py-↑)    Z: 19(Oup.px+↓)
+ 168      -0.268708  IIIIIIIIIIIIIIIIIYZZZZZYIIIIII  X/Y: 17(Oup.px-↓), 23(Oup.py+↓)    Z链: 18(Oup.px+↑)→22(Oup.py+↑) 共5个
+ 169      -0.268708  IIIIIIIIIIIIIIIIIXZZZZZXIIIIII  X/Y: 17(Oup.px-↓), 23(Oup.py+↓)    Z链: 18(Oup.px+↑)→22(Oup.py+↑) 共5个
+ 170      -0.268708  IIIIIIIIIIIIIIIIYZZZZZYIIIIIII  X/Y: 16(Oup.px-↑), 22(Oup.py+↑)    Z链: 17(Oup.px-↓)→21(Oup.py-↓) 共5个
+ 171      -0.268708  IIIIIIIIIIIIIIIIXZZZZZXIIIIIII  X/Y: 16(Oup.px-↑), 22(Oup.py+↑)    Z链: 17(Oup.px-↓)→21(Oup.py-↓) 共5个
+ 172      +0.268708  IIIIIIIIIIIIIIIIIYZZZYIIIIIIII  X/Y: 17(Oup.px-↓), 21(Oup.py-↓)    Z链: 18(Oup.px+↑)→20(Oup.py-↑) 共3个
+ 173      +0.268708  IIIIIIIIIIIIIIIIIXZZZXIIIIIIII  X/Y: 17(Oup.px-↓), 21(Oup.py-↓)    Z链: 18(Oup.px+↑)→20(Oup.py-↑) 共3个
+ 174      +0.268708  IIIIIIIIIIIIIIIIIIIYZZZYIIIIII  X/Y: 19(Oup.px+↓), 23(Oup.py+↓)    Z链: 20(Oup.py-↑)→22(Oup.py+↑) 共3个
+ 175      +0.222710  IIIIIIIIYZZZZZZZZZZZZZZZYIIIII  X/Y: 8(Odn.px-↑), 24(Oap.pz↑)    Z链: 9(Odn.px-↓)→23(Oup.py+↓) 共15个
+ 176      +0.222710  IIIIIIIIXZZZZZZZZZZZZZZZXIIIII  X/Y: 8(Odn.px-↑), 24(Oap.pz↑)    Z链: 9(Odn.px-↓)→23(Oup.py+↓) 共15个
+ 177      -0.222710  IIIIIIIIIIIIIIIYZZZZZZZZZYIIII  X/Y: 15(Odn.py+↓), 25(Oap.pz↓)    Z链: 16(Oup.px-↑)→24(Oap.pz↑) 共9个
+ 178      -0.222710  IIIIIIIIIIIIIIXZZZZZZZZZXIIIII  X/Y: 14(Odn.py+↑), 24(Oap.pz↑)    Z链: 15(Odn.py+↓)→23(Oup.py+↓) 共9个
+ 179      -0.222710  IIIIIIIIIIIIIIYZZZZZZZZZYIIIII  X/Y: 14(Odn.py+↑), 24(Oap.pz↑)    Z链: 15(Odn.py+↓)→23(Oup.py+↓) 共9个
+ 180      +0.222710  IIIIIIIIIIIIIXZZZZZZZZZZZXIIII  X/Y: 13(Odn.py-↓), 25(Oap.pz↓)    Z链: 14(Odn.py+↑)→24(Oap.pz↑) 共11个
+ 181      +0.222710  IIIIIIIIIIIIIYZZZZZZZZZZZYIIII  X/Y: 13(Odn.py-↓), 25(Oap.pz↓)    Z链: 14(Odn.py+↑)→24(Oap.pz↑) 共11个
+ 182      +0.222710  IIIIIIIIIIIIXZZZZZZZZZZZXIIIII  X/Y: 12(Odn.py-↑), 24(Oap.pz↑)    Z链: 13(Odn.py-↓)→23(Oup.py+↓) 共11个
+ 183      +0.222710  IIIIIIIIIIIIYZZZZZZZZZZZYIIIII  X/Y: 12(Odn.py-↑), 24(Oap.pz↑)    Z链: 13(Odn.py-↓)→23(Oup.py+↓) 共11个
+ 184      -0.222710  IIIIIIIIIIIXZZZZZZZZZZZZZXIIII  X/Y: 11(Odn.px+↓), 25(Oap.pz↓)    Z链: 12(Odn.py-↑)→24(Oap.pz↑) 共13个
+ 185      -0.222710  IIIIIIIIIIIYZZZZZZZZZZZZZYIIII  X/Y: 11(Odn.px+↓), 25(Oap.pz↓)    Z链: 12(Odn.py-↑)→24(Oap.pz↑) 共13个
+ 186      -0.222710  IIIIIIIIIIXZZZZZZZZZZZZZXIIIII  X/Y: 10(Odn.px+↑), 24(Oap.pz↑)    Z链: 11(Odn.px+↓)→23(Oup.py+↓) 共13个
+ 187      -0.222710  IIIIIIIIIIYZZZZZZZZZZZZZYIIIII  X/Y: 10(Odn.px+↑), 24(Oap.pz↑)    Z链: 11(Odn.px+↓)→23(Oup.py+↓) 共13个
+ 188      +0.222710  IIIIIIIIIXZZZZZZZZZZZZZZZXIIII  X/Y: 9(Odn.px-↓), 25(Oap.pz↓)    Z链: 10(Odn.px+↑)→24(Oap.pz↑) 共15个
+ 189      +0.222710  IIIIIIIIIYZZZZZZZZZZZZZZZYIIII  X/Y: 9(Odn.px-↓), 25(Oap.pz↓)    Z链: 10(Odn.px+↑)→24(Oap.pz↑) 共15个
+ 190      -0.222710  IIIIIIIIIIIIIIIIYZZZZZZZYIIIII  X/Y: 16(Oup.px-↑), 24(Oap.pz↑)    Z链: 17(Oup.px-↓)→23(Oup.py+↓) 共7个
+ 191      +0.222710  IIIIIIIIIIIIIIIIIIIIIIIXZXIIII  X/Y: 23(Oup.py+↓), 25(Oap.pz↓)    Z: 24(Oap.pz↑)
+ 192      -0.222710  IIIIIIIIIIIIIIIXZZZZZZZZZXIIII  X/Y: 15(Odn.py+↓), 25(Oap.pz↓)    Z链: 16(Oup.px-↑)→24(Oap.pz↑) 共9个
+ 193      +0.222710  IIIIIIIIIIIIIIIIIIIIIIIYZYIIII  X/Y: 23(Oup.py+↓), 25(Oap.pz↓)    Z: 24(Oap.pz↑)
+ 194      +0.222710  IIIIIIIIIIIIIIIIIIIIIIXZXIIIII  X/Y: 22(Oup.py+↑), 24(Oap.pz↑)    Z: 23(Oup.py+↓)
+ 195      +0.222710  IIIIIIIIIIIIIIIIIIIIIIYZYIIIII  X/Y: 22(Oup.py+↑), 24(Oap.pz↑)    Z: 23(Oup.py+↓)
+ 196      -0.222710  IIIIIIIIIIIIIIIIIIIIIXZZZXIIII  X/Y: 21(Oup.py-↓), 25(Oap.pz↓)    Z链: 22(Oup.py+↑)→24(Oap.pz↑) 共3个
+ 197      -0.222710  IIIIIIIIIIIIIIIIIIIIIYZZZYIIII  X/Y: 21(Oup.py-↓), 25(Oap.pz↓)    Z链: 22(Oup.py+↑)→24(Oap.pz↑) 共3个
+ 198      -0.222710  IIIIIIIIIIIIIIIIIIIIXZZZXIIIII  X/Y: 20(Oup.py-↑), 24(Oap.pz↑)    Z链: 21(Oup.py-↓)→23(Oup.py+↓) 共3个
+ 199      -0.222710  IIIIIIIIIIIIIIIIIIIIYZZZYIIIII  X/Y: 20(Oup.py-↑), 24(Oap.pz↑)    Z链: 21(Oup.py-↓)→23(Oup.py+↓) 共3个
+ 200      +0.222710  IIIIIIIIIIIIIIIIIIIXZZZZZXIIII  X/Y: 19(Oup.px+↓), 25(Oap.pz↓)    Z链: 20(Oup.py-↑)→24(Oap.pz↑) 共5个
+ 201      +0.222710  IIIIIIIIIIIIIIIIIIIYZZZZZYIIII  X/Y: 19(Oup.px+↓), 25(Oap.pz↓)    Z链: 20(Oup.py-↑)→24(Oap.pz↑) 共5个
+ 202      +0.222710  IIIIIIIIIIIIIIIIIIXZZZZZXIIIII  X/Y: 18(Oup.px+↑), 24(Oap.pz↑)    Z链: 19(Oup.px+↓)→23(Oup.py+↓) 共5个
+ 203      +0.222710  IIIIIIIIIIIIIIIIIIYZZZZZYIIIII  X/Y: 18(Oup.px+↑), 24(Oap.pz↑)    Z链: 19(Oup.px+↓)→23(Oup.py+↓) 共5个
+ 204      -0.222710  IIIIIIIIIIIIIIIIIXZZZZZZZXIIII  X/Y: 17(Oup.px-↓), 25(Oap.pz↓)    Z链: 18(Oup.px+↑)→24(Oap.pz↑) 共7个
+ 205      -0.222710  IIIIIIIIIIIIIIIIIYZZZZZZZYIIII  X/Y: 17(Oup.px-↓), 25(Oap.pz↓)    Z链: 18(Oup.px+↑)→24(Oap.pz↑) 共7个
+ 206      -0.222710  IIIIIIIIIIIIIIIIXZZZZZZZXIIIII  X/Y: 16(Oup.px-↑), 24(Oap.pz↑)    Z链: 17(Oup.px-↓)→23(Oup.py+↓) 共7个
+ 207      +0.202665  IIIIIIIIIIIIIIIIIIIIIIXZZZZZXI  X/Y: 22(Oup.py+↑), 28(Oout_up.pz↑)    Z链: 23(Oup.py+↓)→27(Oout_dn.pz↓) 共5个
+ 208      +0.202665  IIIIIIIIIIIIIIIIIIIIIIIYZZZZZY  X/Y: 23(Oup.py+↓), 29(Oout_up.pz↓)    Z链: 24(Oap.pz↑)→28(Oout_up.pz↑) 共5个
+ 209      -0.202665  IIIIIIIIIIIIIIIXZZZZZZZZZZZXII  X/Y: 15(Odn.py+↓), 27(Oout_dn.pz↓)    Z链: 16(Oup.px-↑)→26(Oout_dn.pz↑) 共11个
+ 210      +0.202665  IIIIIIIIYZZZZZZZZZZZZZZZZZYIII  X/Y: 8(Odn.px-↑), 26(Oout_dn.pz↑)    Z链: 9(Odn.px-↓)→25(Oap.pz↓) 共17个
+ 211      +0.202665  IIIIIIIIXZZZZZZZZZZZZZZZZZXIII  X/Y: 8(Odn.px-↑), 26(Oout_dn.pz↑)    Z链: 9(Odn.px-↓)→25(Oap.pz↓) 共17个
+ 212      +0.202665  IIIIIIIIIYZZZZZZZZZZZZZZZZZYII  X/Y: 9(Odn.px-↓), 27(Oout_dn.pz↓)    Z链: 10(Odn.px+↑)→26(Oout_dn.pz↑) 共17个
+ 213      +0.202665  IIIIIIIIIXZZZZZZZZZZZZZZZZZXII  X/Y: 9(Odn.px-↓), 27(Oout_dn.pz↓)    Z链: 10(Odn.px+↑)→26(Oout_dn.pz↑) 共17个
+ 214      -0.202665  IIIIIIIIIIYZZZZZZZZZZZZZZZYIII  X/Y: 10(Odn.px+↑), 26(Oout_dn.pz↑)    Z链: 11(Odn.px+↓)→25(Oap.pz↓) 共15个
+ 215      -0.202665  IIIIIIIIIIXZZZZZZZZZZZZZZZXIII  X/Y: 10(Odn.px+↑), 26(Oout_dn.pz↑)    Z链: 11(Odn.px+↓)→25(Oap.pz↓) 共15个
+ 216      -0.202665  IIIIIIIIIIIYZZZZZZZZZZZZZZZYII  X/Y: 11(Odn.px+↓), 27(Oout_dn.pz↓)    Z链: 12(Odn.py-↑)→26(Oout_dn.pz↑) 共15个
+ 217      -0.202665  IIIIIIIIIIIXZZZZZZZZZZZZZZZXII  X/Y: 11(Odn.px+↓), 27(Oout_dn.pz↓)    Z链: 12(Odn.py-↑)→26(Oout_dn.pz↑) 共15个
+ 218      +0.202665  IIIIIIIIIIIIYZZZZZZZZZZZZZYIII  X/Y: 12(Odn.py-↑), 26(Oout_dn.pz↑)    Z链: 13(Odn.py-↓)→25(Oap.pz↓) 共13个
+ 219      +0.202665  IIIIIIIIIIIIXZZZZZZZZZZZZZXIII  X/Y: 12(Odn.py-↑), 26(Oout_dn.pz↑)    Z链: 13(Odn.py-↓)→25(Oap.pz↓) 共13个
+ 220      +0.202665  IIIIIIIIIIIIIYZZZZZZZZZZZZZYII  X/Y: 13(Odn.py-↓), 27(Oout_dn.pz↓)    Z链: 14(Odn.py+↑)→26(Oout_dn.pz↑) 共13个
+ 221      +0.202665  IIIIIIIIIIIIIXZZZZZZZZZZZZZXII  X/Y: 13(Odn.py-↓), 27(Oout_dn.pz↓)    Z链: 14(Odn.py+↑)→26(Oout_dn.pz↑) 共13个
+ 222      -0.202665  IIIIIIIIIIIIIIYZZZZZZZZZZZYIII  X/Y: 14(Odn.py+↑), 26(Oout_dn.pz↑)    Z链: 15(Odn.py+↓)→25(Oap.pz↓) 共11个
+ 223      -0.202665  IIIIIIIIIIIIIIXZZZZZZZZZZZXIII  X/Y: 14(Odn.py+↑), 26(Oout_dn.pz↑)    Z链: 15(Odn.py+↓)→25(Oap.pz↓) 共11个
+ 224      -0.202665  IIIIIIIIIIIIIIIYZZZZZZZZZZZYII  X/Y: 15(Odn.py+↓), 27(Oout_dn.pz↓)    Z链: 16(Oup.px-↑)→26(Oout_dn.pz↑) 共11个
+ 225      +0.202665  IIIIIIIIIIIIIIIIIIIIIIIXZZZZZX  X/Y: 23(Oup.py+↓), 29(Oout_up.pz↓)    Z链: 24(Oap.pz↑)→28(Oout_up.pz↑) 共5个
+ 226      -0.202665  IIIIIIIIIIIIIIIIYZZZZZZZZZZZYI  X/Y: 16(Oup.px-↑), 28(Oout_up.pz↑)    Z链: 17(Oup.px-↓)→27(Oout_dn.pz↓) 共11个
+ 227      -0.202665  IIIIIIIIIIIIIIIIXZZZZZZZZZZZXI  X/Y: 16(Oup.px-↑), 28(Oout_up.pz↑)    Z链: 17(Oup.px-↓)→27(Oout_dn.pz↓) 共11个
+ 228      -0.202665  IIIIIIIIIIIIIIIIIYZZZZZZZZZZZY  X/Y: 17(Oup.px-↓), 29(Oout_up.pz↓)    Z链: 18(Oup.px+↑)→28(Oout_up.pz↑) 共11个
+ 229      -0.202665  IIIIIIIIIIIIIIIIIXZZZZZZZZZZZX  X/Y: 17(Oup.px-↓), 29(Oout_up.pz↓)    Z链: 18(Oup.px+↑)→28(Oout_up.pz↑) 共11个
+ 230      +0.202665  IIIIIIIIIIIIIIIIIIYZZZZZZZZZYI  X/Y: 18(Oup.px+↑), 28(Oout_up.pz↑)    Z链: 19(Oup.px+↓)→27(Oout_dn.pz↓) 共9个
+ 231      +0.202665  IIIIIIIIIIIIIIIIIIXZZZZZZZZZXI  X/Y: 18(Oup.px+↑), 28(Oout_up.pz↑)    Z链: 19(Oup.px+↓)→27(Oout_dn.pz↓) 共9个
+ 232      +0.202665  IIIIIIIIIIIIIIIIIIIYZZZZZZZZZY  X/Y: 19(Oup.px+↓), 29(Oout_up.pz↓)    Z链: 20(Oup.py-↑)→28(Oout_up.pz↑) 共9个
+ 233      +0.202665  IIIIIIIIIIIIIIIIIIIXZZZZZZZZZX  X/Y: 19(Oup.px+↓), 29(Oout_up.pz↓)    Z链: 20(Oup.py-↑)→28(Oout_up.pz↑) 共9个
+ 234      -0.202665  IIIIIIIIIIIIIIIIIIIIYZZZZZZZYI  X/Y: 20(Oup.py-↑), 28(Oout_up.pz↑)    Z链: 21(Oup.py-↓)→27(Oout_dn.pz↓) 共7个
+ 235      -0.202665  IIIIIIIIIIIIIIIIIIIIXZZZZZZZXI  X/Y: 20(Oup.py-↑), 28(Oout_up.pz↑)    Z链: 21(Oup.py-↓)→27(Oout_dn.pz↓) 共7个
+ 236      -0.202665  IIIIIIIIIIIIIIIIIIIIIYZZZZZZZY  X/Y: 21(Oup.py-↓), 29(Oout_up.pz↓)    Z链: 22(Oup.py+↑)→28(Oout_up.pz↑) 共7个
+ 237      -0.202665  IIIIIIIIIIIIIIIIIIIIIXZZZZZZZX  X/Y: 21(Oup.py-↓), 29(Oout_up.pz↓)    Z链: 22(Oup.py+↑)→28(Oout_up.pz↑) 共7个
+ 238      +0.202665  IIIIIIIIIIIIIIIIIIIIIIYZZZZZYI  X/Y: 22(Oup.py+↑), 28(Oout_up.pz↑)    Z链: 23(Oup.py+↓)→27(Oout_dn.pz↓) 共5个
