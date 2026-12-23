@@ -5,6 +5,8 @@
 * ``lowest_eigenpair``：求投影矩阵的最低本征对（小矩阵稠密、大矩阵 ARPACK）；
 * ``prepare_circuit`` / ``sample_counts`` / ``sample_batch``：用 Aer MPS 采样。
 
+自旋补全与投影在 ``sqd_spin`` 模块里实现。
+
 位掩码约定：行列式是整数，第 ``2p`` 位是轨道 p 的 alpha 空穴，
 第 ``2p+1`` 位是 beta 空穴（与 ``model.spin_orbital_bit`` 一致）。
 """

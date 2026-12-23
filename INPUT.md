@@ -61,6 +61,10 @@ Barison, Robledo Moreno and Motta (arXiv:2411.00468), one pass: diagonalize the 
 - `ext_sqd_coeff_tol` (1e-3): the paper's value; raising it shrinks the space at the cost of accuracy.
 - `ext_sqd_order` (2): 1 = singles, 2 = singles + doubles, 3/4 add triples/quadruples at steep cost.
 
+## Spin projection
+
+Always on; there is no spin target to choose. The sampled determinants are completed to the smallest space closed under spin operations: every sampled spatial occupation pattern (how many holes each orbital holds) is filled in with all its spin assignments in the `(N_up, N_dn)` sector. Spin operators `S^+`, `S^-` never change that pattern, so `S^2` acts block by block on the patterns (each block is tiny) and the projected `H` commutes with `S^2` on the completed space. `H` is diagonalized inside every total-spin sector `S >= |Sz|` present there, giving one spin-pure state per `S`; a spin sector is only completed and reported when it already contains at least one spin-pure state expressible from the input determinants alone; a sector living only on added determinants is dropped and the log marks it `skipped (0 spin-pure states from input, not completed)`. The log prints the sampled determinant count and, per kept total-spin sector, the number of spin-pure states, how many of them already use only the input determinants and how many need added determinants, plus this spin-state table (`S`, `<S^2>`, state counts, energy) like the exact-diagonalization report, and the lowest state is the SQD ground state. The configuration table and reported energy use that spin-pure ground state. ext-SQD applies the same construction to its expanded space.
+
 ## Configuration analysis
 
 Every run logs a `SQD configurations` block for the projected space, and with `ext_sqd` a second `ext-SQD configurations` block for the expanded space, so the two can be compared line by line:
@@ -73,7 +77,7 @@ The same numbers come back in the run result as `sqd_configurations` and `ext_sq
 
 - `sample_file` (empty): when empty, the pooled raw shots are saved next to the log as `<log stem>_samples.npz` (for `results/sqd_lucj.log` that is `results/sqd_lucj_samples.npz`); a path loads samples instead, skips HF/CCSD and sampling, and reruns the projection (post-selection or `recovery`) and ext-SQD with the current settings. The samples must belong to the same model, holes and sector.
 
-Set `sample_file` in `input.json` to load saved shots instead of resampling: HF/CCSD and sampling are skipped and stages 4-5 are rerun with the current settings, so `recovery`, `score_iters`, `score_tol`, `seed` and the ext-SQD threshold can be scanned without resampling. Repeated shots are kept in the file: recovery needs the multiplicities of the bad shots.
+Set `sample_file` in `input.json` to load saved shots instead of resampling: HF/CCSD and sampling are skipped and stages 4-6 are rerun with the current settings, so `recovery`, `score_iters`, `score_tol`, `seed` and the ext-SQD threshold can be scanned without resampling. Repeated shots are kept in the file: recovery needs the multiplicities of the bad shots.
 
 ## Run output
 
